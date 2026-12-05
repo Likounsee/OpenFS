@@ -87,6 +87,7 @@ Resume bref : fichiers modifies, comportement, tests executes et resultats.
 $diagnosticBlock
 "@
     [System.IO.File]::WriteAllText($PromptFile, $prompt, (New-Object System.Text.UTF8Encoding($false)))
+    Remove-Item -LiteralPath $ValidationLog -Force -ErrorAction SilentlyContinue
     Write-Log "Debut tentative $attempts/$MaxAttemptsPerStep : $nextTask"
 
     $arguments = 'run --model "' + $Model + '" --auto --file "' + $PromptFile + '" --file "PROJECT_MAP.md"'
