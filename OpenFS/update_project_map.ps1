@@ -1,4 +1,7 @@
-﻿$files = Get-ChildItem -Recurse -File | Where-Object {
+$ErrorActionPreference = "Stop"
+Set-Location $PSScriptRoot
+
+$files = Get-ChildItem -Recurse -File | Where-Object {
     $_.FullName -notmatch '\\(\.git|target|\.opencode|node_modules)\\' -and
     $_.Name -notmatch '^\.autopilot_'
 } | ForEach-Object {
@@ -8,7 +11,7 @@
 $existingNotes = @{}
 if (Test-Path .\PROJECT_MAP.md) {
     Get-Content .\PROJECT_MAP.md | ForEach-Object {
-        if ($_ -match '^- `([^`]+)`\s*(—\s*.+)$') {
+        if ($_ -match '^- \x60([^\x60]+)\x60\s*(—\s*.+)$') {
             $existingNotes[$matches[1]] = " " + $matches[2]
         }
     }
@@ -18,17 +21,19 @@ $mapContent = @(
     "# PROJECT_MAP.md — Carte officielle des fichiers OpenFS",
     "",
     "> **REGLE OBLIGATOIRE POUR L'AGENT :**",
-    "> 1. Lis ce fichier EN PREMIER avant de lire, modifier ou creer un fichier.",
-    "> 2. Ne cree JAMAIS de sous-dossier invente (``ntfs/``, `opensfs/`, etc.).",
-    "> 3. Des que tu crees un fichier, ajoute sa description ici (`- \`chemin/fichier\` — role`).",
+    "> 1. Lis ce fichier avant de modifier le code.",
+    "> 2. Ne cree aucun sous-dossier non prevu par l'architecture.",
+    "> 3. L'autopilot met a jour cette carte apres validation d'une etape.",
     "",
     "## Fichiers du depot",
     ""
 ) + ($files | ForEach-Object {
     $note = if ($existingNotes.ContainsKey($_)) { $existingNotes[$_] } else { "" }
-    "- ``$_``$note"
+    ('- ' + [char]96 + $_ + [char]96 + $note)
 })
 
-Set-Content -Path .\PROJECT_MAP.md -Value $mapContent -Encoding UTF8
-
-
+[System.IO.File]::WriteAllLines(
+    (Join-Path $PSScriptRoot "PROJECT_MAP.md"),
+    $mapContent,
+    (New-Object System.Text.UTF8Encoding($false))
+)
