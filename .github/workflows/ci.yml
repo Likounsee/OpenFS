@@ -25,6 +25,22 @@ jobs:
         working-directory: OpenFS
     steps:
       - uses: actions/checkout@v4
+      - name: Validate PowerShell automation syntax
+        shell: pwsh
+        run: |
+          $files = @('OpenFS/autopilot.ps1', 'OpenFS/scripts/run_c_host_tests.ps1', 'OpenFS/update_project_map.ps1')
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $file), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | Format-List *
+              throw "PowerShell syntax error in $file"
+            }
+          }
+      - name: Run MSVC host C suites
+        shell: pwsh
+        run: .\OpenFS\scripts\run_c_host_tests.ps1
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
