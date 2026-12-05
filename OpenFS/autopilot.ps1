@@ -41,7 +41,7 @@ while ($true) {
         throw "Branche active '$branch'. Cet autopilot est verrouille sur la branche OpenFS."
     }
 
-    $dirty = Get-GitOutput @("status", "--porcelain")
+    $dirty = @(Get-GitOutput @("status", "--porcelain"))
     if ($dirty.Count -gt 0) {
         Write-Host "Arret : le depot doit etre propre avant le demarrage. Aucun fichier ne sera ecrase." -ForegroundColor Red
         $dirty | ForEach-Object { Write-Host "  $_" }
@@ -108,9 +108,9 @@ $diagnosticBlock
         exit 3
     }
 
-    $trackedChanges = Get-GitOutput @("diff", "--name-only")
-    $stagedChanges = Get-GitOutput @("diff", "--cached", "--name-only")
-    $newFiles = Get-GitOutput @("ls-files", "--others", "--exclude-standard")
+    $trackedChanges = @(Get-GitOutput @("diff", "--name-only"))
+    $stagedChanges = @(Get-GitOutput @("diff", "--cached", "--name-only"))
+    $newFiles = @(Get-GitOutput @("ls-files", "--others", "--exclude-standard"))
     $changedPaths = @($trackedChanges + $stagedChanges + $newFiles | Where-Object { $_ } | Sort-Object -Unique)
     $allowed = @($changedPaths | Where-Object {
         if ($rustProtected) { $_.StartsWith("windows-driver/") }
