@@ -12,7 +12,7 @@
           "name": "Qwen 3 14B (32K)",
           "limit": {
             "context": 32768,
-            "output": 8192
+            "output": 4096
           }
         }
       }
