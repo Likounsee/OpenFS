@@ -1,101 +1,189 @@
-﻿Set-Location "C:\Dev\OpenFS\OpenFS"
+$ErrorActionPreference = "Stop"
+Set-Location $PSScriptRoot
+
+# Qwen 3 14B local, fenetre 32K configuree dans opencode.json.
 $Model = "ollama/qwen3-32k"
-$LogFile = "C:\Dev\OpenFS\OpenFS\autopilot.log"
-$PromptFile = "C:\Dev\OpenFS\OpenFS\.autopilot_prompt.txt"
-$TimeoutSeconds = 600
+$TimeoutSeconds = 1200
+$MaxAttemptsPerStep = 3
+$StateDirectory = Join-Path $env:LOCALAPPDATA "OpenFS\Autopilot"
+New-Item -ItemType Directory -Path $StateDirectory -Force | Out-Null
+$LogFile = Join-Path $StateDirectory "autopilot.log"
+$PromptFile = Join-Path $StateDirectory "task.txt"
+$ValidationLog = Join-Path $StateDirectory "validation.log"
+
+function Write-Log([string]$Message) {
+    $line = "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Message"
+    Add-Content -LiteralPath $LogFile -Value $line
+    Write-Host $line
+}
+
+function Get-GitOutput([string[]]$Arguments) {
+    $output = & git @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "Commande git echouee : git $($Arguments -join ' ')" }
+    return @($output)
+}
+
+function Restore-CleanCheckpoint([string]$Commit) {
+    Write-Log "Restauration du checkpoint $Commit."
+    & git restore --source=$Commit --staged --worktree -- .
+    if ($LASTEXITCODE -ne 0) { throw "Echec de restauration Git." }
+    & git clean -fd -- .
+    if ($LASTEXITCODE -ne 0) { throw "Echec du nettoyage des fichiers non suivis." }
+}
+
+$lastTask = ""
+$attempts = 0
+$lastDiagnostic = ""
 
 while ($true) {
-    $roadmapBefore = Get-Content "ROADMAP_AUTOPILOT.md" -Raw
-    if ($roadmapBefore -notmatch "- \[ \]") {
-        Write-Host "`n[SUCCES] TOUTES LES 28 ETAPES SONT TERMINEES !" -ForegroundColor Green
+    $branch = (Get-GitOutput @("branch", "--show-current") | Select-Object -First 1).Trim()
+    if ($branch -ne "OpenFS") {
+        throw "Branche active '$branch'. Cet autopilot est verrouille sur la branche OpenFS."
+    }
+
+    $dirty = Get-GitOutput @("status", "--porcelain")
+    if ($dirty.Count -gt 0) {
+        Write-Host "Arret : le depot doit etre propre avant le demarrage. Aucun fichier ne sera ecrase." -ForegroundColor Red
+        $dirty | ForEach-Object { Write-Host "  $_" }
+        exit 2
+    }
+
+    $baseCommit = (Get-GitOutput @("rev-parse", "HEAD") | Select-Object -First 1).Trim()
+    $roadmapPath = Join-Path $PSScriptRoot "ROADMAP_AUTOPILOT.md"
+    $roadmap = [System.IO.File]::ReadAllText($roadmapPath)
+    $nextTask = ($roadmap -split '\r?\n' | Where-Object { $_ -match '^- \[ \]' } | Select-Object -First 1)
+
+    if (-not $nextTask) {
+        Write-Log "Toutes les etapes de la roadmap sont cochees."
         break
     }
 
-    $nextTask = ($roadmapBefore -split "`n" | Where-Object { $_ -match "^- \[ \]" } | Select-Object -First 1).Trim()
-    $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+    if ($nextTask -ne $lastTask) {
+        $lastTask = $nextTask
+        $attempts = 0
+        $lastDiagnostic = ""
+    }
+    $attempts++
+    if ($attempts -gt $MaxAttemptsPerStep) {
+        Write-Log "Arret apres $MaxAttemptsPerStep echecs sur la meme etape : $nextTask"
+        break
+    }
 
-    Write-Host "`n========================================================" -ForegroundColor Cyan
-    Write-Host "[$timestamp] DEMARRAGE : $nextTask" -ForegroundColor Cyan
-    & .\update_project_map.ps1
-    Write-Host "========================================================`n" -ForegroundColor Cyan
-    Add-Content -Path $LogFile -Value "[$timestamp] START: $nextTask"
+    $rustProtected = $nextTask -match '\[NE PAS TOUCHER AU CODE RUST'
+    $scope = if ($rustProtected) { "windows-driver/*.c, windows-driver/*.h et tests host C uniquement." } else { "crates/ et windows-driver/ selon la mission; ne modifie aucun autre fichier." }
+    $diagnosticBlock = ""
+    if ($lastDiagnostic) {
+        $diagnosticBlock = [Environment]::NewLine + "Diagnostic precedent (corrige-le, ne le repete pas) :" + [Environment]::NewLine + $lastDiagnostic
+    }
 
+    # Prompt court : Qwen 3 14B utilise une fenetre de 32K, sans historique inutile.
     $prompt = @"
-Parle-moi uniquement en francais. Tu es en execution autonome sans utilisateur : NE POSE AUCUNE QUESTION, N'UTILISE JAMAIS l'outil 'Task' ni de sous-agent, ecris le code toi-meme directement.
-
-Regles strictes :
-- Interdiction d'utiliser 'Task' ou un sous-agent.
-- Ne modifie JAMAIS ROADMAP_AUTOPILOT.md.
-- Si un fichier cite n'existe pas ('File not found'), cree-le directement avec 'Write' (et ajoute 'pub mod ...;' dans lib.rs) ou utilise le fichier existant correspondant dans windows-driver/ (ex: OpenFSExtentMap.c/.h).
-- N'utilise JAMAIS de boucle ('while', 'for') dans une commande shell.
-- Utilise ';' (jamais '&&') dans PowerShell. Ne lance jamais Install-OpenFS-VMTest.ps1 ni un fichier .c directement.
-
-Ta mission :
-$nextTask
-
-Ordre d'execution obligatoire :
-1. Lis les fichiers concernes dans crates/ et windows-driver/ avec 'Read'.
-2. Ecris directement le code Rust complet dans crates/ avec 'Write' ou 'Edit' (sans 'todo!()') et ses tests unitaires.
-3. Lance UNE FOIS : 'cargo test --workspace --all-features --quiet; cargo clippy --workspace --all-targets --all-features -- -D warnings' et corrige toutes les erreurs.
-4. Ecris directement le code C correspondant dans windows-driver/ (et le fichier de tests C associe).
-5. Ecris 2 lignes simples en francais dans PROGRESS.md avec 'Write', puis fais un court resume en francais (2-3 phrases).
+Francais. Une seule etape, sans question ni sous-agent. Lis PROJECT_MAP.md et les fichiers sources utiles avant toute edition.
+TACHE : $nextTask
+PERIMETRE : $scope
+REGLES : aucun changement de roadmap, aucun commit/push Git, aucun fichier invente hors arborescence. Pas de TODO/unimplemented. Modifications minimales mais completes; tests associes obligatoires. Ne reecris pas un fichier sans necessite.
+Lance les tests pertinents si possible. Le superviseur executera fmt, tests Rust, Clippy et toutes les suites host C. Ne declare jamais une validation non executee.
+Resume bref : fichiers modifies, comportement, tests executes et resultats.
+$diagnosticBlock
 "@
+    [System.IO.File]::WriteAllText($PromptFile, $prompt, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Log "Debut tentative $attempts/$MaxAttemptsPerStep : $nextTask"
 
-    Set-Content -Path $PromptFile -Value $prompt -Encoding UTF8
-
-    $proc = Start-Process -FilePath "opencode" -ArgumentList @("run", "--model", $Model, "--auto", "--file", $PromptFile, "--file", "PROJECT_MAP.md", "N'utilise pas de sous-agent Task. Respecte strictement les chemins exacts de PROJECT_MAP.md (n'invente jamais de sous-dossier like ntfs/ ou opensfs/). Ecris un fichier a la fois (max 2 outils par tour), lance cargo test et clippy avec ; (pas &&), et resume en francais.") -NoNewWindow -PassThru
-    if (-not $proc.WaitForExit($TimeoutSeconds * 1000)) {
-        Write-Host "[TIMEOUT] Tour depasse 10 min, reprise au tour suivant..." -ForegroundColor Yellow
-        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-        Get-Process -Name "opencode*", "cargo*" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-    }
-
-    if (Test-Path "PROGRESS.md") {
-        Write-Host "`n[RESUME] $((Get-Content 'PROGRESS.md' -Raw).Trim())`n" -ForegroundColor Magenta
-    }
-
-    $codeChanged = git status --porcelain -- crates/ windows-driver/
-    if ($codeChanged) {
-        Write-Host "[VERIF] Verification cargo test & clippy (log -> .autopilot_test.log)..." -ForegroundColor Cyan
-        cargo test --workspace --all-features *> .autopilot_test.log
-        $testOk = ($LASTEXITCODE -eq 0)
-        cargo clippy --workspace --all-targets --all-features -- -D warnings *>> .autopilot_test.log
-        $clippyOk = ($LASTEXITCODE -eq 0)
-        Select-String -Path .autopilot_test.log -Pattern "^test result:" | ForEach-Object {
-            $c = if ($_.Line -match "0 failed") { "Green" } else { "Red" }
-            Write-Host ("  " + $_.Line.Trim()) -ForegroundColor $c
-        }
-        if ($testOk -and $clippyOk) {
-            Write-Host "[VERIF OK] Compilation, tests et Clippy 100% verts." -ForegroundColor Green
-        } else {
-            Select-String -Path .autopilot_test.log -Pattern "^error(\[E\d+\])?:|FAILED|panicked at" | Select-Object -First 15 | ForEach-Object { Write-Host ("  " + $_.Line.Trim()) -ForegroundColor Yellow }
-        }
-
-        if ($testOk -and $clippyOk) {
-            $escaped = [regex]::Escape($nextTask)
-            $checked = $nextTask -replace "^- \[ \]", "- [x]"
-            $updatedRoadmap = $roadmapBefore -replace $escaped, $checked
-            Set-Content -Path "ROADMAP_AUTOPILOT.md" -Value $updatedRoadmap -Encoding UTF8
-
-            $safeMsg = ($nextTask -replace '"', "'")
-            git add -A
-            git commit -m "autopilot: $safeMsg" 2>$null
-            Write-Host "[VALIDE & COMMIT] Tests 100% verts pour : $safeMsg" -ForegroundColor Green
-            Add-Content -Path $LogFile -Value "[$timestamp] COMMIT: $safeMsg"
-        } else {
-            Write-Host "[ECHEC VERIF] cargo test ou clippy en erreur : etape NON validee, reprise au tour suivant." -ForegroundColor Red
-        }
+    $arguments = 'run --model "' + $Model + '" --auto --file "' + $PromptFile + '" --file "PROJECT_MAP.md"'
+    $process = Start-Process -FilePath "opencode" -ArgumentList $arguments -NoNewWindow -PassThru
+    $agentTimedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)
+    if ($agentTimedOut) {
+        Write-Log "Timeout apres $TimeoutSeconds secondes; arret du seul arbre OpenCode."
+        & taskkill.exe /PID $process.Id /T /F | Out-Null
+        $agentExitCode = 124
     } else {
-        Write-Host "[INFO] Aucun fichier modifie dans crates/ ou windows-driver/, reprise au tour suivant." -ForegroundColor Yellow
+        $process.Refresh()
+        $agentExitCode = $process.ExitCode
     }
 
-    Write-Host "`n[PAUSE 15s] Copie les logs si besoin avant nettoyage de l'ecran..." -ForegroundColor DarkGray
-    Start-Sleep -Seconds 15
-    Clear-Host
+    $headAfterAgent = (Get-GitOutput @("rev-parse", "HEAD") | Select-Object -First 1).Trim()
+    if ($headAfterAgent -ne $baseCommit) {
+        Write-Log "ERREUR : l'agent a modifie HEAD malgre l'interdiction. Arret sans rollback de commit."
+        exit 3
+    }
+
+    $trackedChanges = Get-GitOutput @("diff", "--name-only")
+    $stagedChanges = Get-GitOutput @("diff", "--cached", "--name-only")
+    $newFiles = Get-GitOutput @("ls-files", "--others", "--exclude-standard")
+    $changedPaths = @($trackedChanges + $stagedChanges + $newFiles | Where-Object { $_ } | Sort-Object -Unique)
+    $allowed = @($changedPaths | Where-Object {
+        if ($rustProtected) { $_.StartsWith("windows-driver/") }
+        else { $_.StartsWith("windows-driver/") -or $_.StartsWith("crates/") }
+    })
+    $outsideScope = @($changedPaths | Where-Object { $allowed -notcontains $_ })
+    $hasCodeChanges = @($allowed | Where-Object { $_ -match '^(crates|windows-driver)/' }).Count -gt 0
+
+    $validationOk = $false
+    if ($agentExitCode -eq 0 -and $hasCodeChanges -and $outsideScope.Count -eq 0) {
+        Write-Log "Validation : cargo fmt."
+        & cargo fmt --all -- --check *> $ValidationLog
+        $fmtOk = ($LASTEXITCODE -eq 0)
+
+        Write-Log "Validation : cargo test."
+        & cargo test --workspace --all-features *>> $ValidationLog
+        $testOk = ($LASTEXITCODE -eq 0)
+
+        Write-Log "Validation : cargo clippy."
+        & cargo clippy --workspace --all-targets --all-features -- -D warnings *>> $ValidationLog
+        $clippyOk = ($LASTEXITCODE -eq 0)
+
+        Write-Log "Validation : suites C host MSVC."
+        & (Join-Path $PSScriptRoot "scripts\run_c_host_tests.ps1") *>> $ValidationLog
+        $cOk = ($LASTEXITCODE -eq 0)
+
+        $validationOk = $fmtOk -and $testOk -and $clippyOk -and $cOk
+        Write-Log "Resultats : fmt=$fmtOk tests=$testOk clippy=$clippyOk hostC=$cOk."
+    } else {
+        Write-Log "Validation refusee : exit=$agentExitCode code=$hasCodeChanges hors-perimetre=$($outsideScope.Count)."
+    }
+
+    if ($validationOk) {
+        $checkedTask = $nextTask -replace '^- \[ \]', '- [x]'
+        $updatedRoadmap = $roadmap.Replace($nextTask, $checkedTask)
+        [System.IO.File]::WriteAllText($roadmapPath, $updatedRoadmap, (New-Object System.Text.UTF8Encoding($false)))
+
+        & (Join-Path $PSScriptRoot "update_project_map.ps1")
+        if ($LASTEXITCODE -ne 0) {
+            Restore-CleanCheckpoint $baseCommit
+            throw "Mise a jour de PROJECT_MAP.md echouee."
+        }
+
+        $progressPath = Join-Path $PSScriptRoot "PROGRESS.md"
+        $progressLine = "Etape validee le $(Get-Date -Format 'yyyy-MM-dd HH:mm') : $($nextTask -replace '^- \[ \] ', '')."
+        Add-Content -LiteralPath $progressPath -Value ([Environment]::NewLine + $progressLine + [Environment]::NewLine + "Validation : fmt, tests Rust, Clippy et host C.")
+        & git add -- crates/ windows-driver/ ROADMAP_AUTOPILOT.md PROJECT_MAP.md PROGRESS.md
+        if ($LASTEXITCODE -ne 0) {
+            Restore-CleanCheckpoint $baseCommit
+            throw "git add a echoue."
+        }
+
+        $stepLabel = if ($nextTask -match 'Etape \d+') { $matches[0] } else { "step" }
+        & git commit -m "autopilot: $stepLabel validated"
+        if ($LASTEXITCODE -ne 0) {
+            Restore-CleanCheckpoint $baseCommit
+            throw "Commit de l'etape validee impossible."
+        }
+
+        Write-Log "ETAPE VALIDEE ET COMMITTEE : $stepLabel."
+        $lastTask = ""
+        $attempts = 0
+        $lastDiagnostic = ""
+    } else {
+        Restore-CleanCheckpoint $baseCommit
+        if (Test-Path $ValidationLog) {
+            $lastDiagnostic = (Get-Content -LiteralPath $ValidationLog -Tail 35) -join [Environment]::NewLine
+        } else {
+            $lastDiagnostic = "OpenCode exit=$agentExitCode; changements=$($changedPaths -join ', '); hors-perimetre=$($outsideScope -join ', ')."
+        }
+        if ($lastDiagnostic.Length -gt 1800) {
+            $lastDiagnostic = $lastDiagnostic.Substring($lastDiagnostic.Length - 1800)
+        }
+        Write-Log "Etape non validee; modifications restaurees. Nouvelle tentative avec diagnostic compact."
+        Start-Sleep -Seconds 10
+    }
 }
-
-
-
-
-
-
