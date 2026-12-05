@@ -1,23 +1,27 @@
-﻿# Regles d'ingenierie OpenFS Secure (OBLIGATOIRE)
-- **INTERDICTION DES SOUS-AGENTS :** N'utilise JAMAIS l'outil Task et ne delegue JAMAIS a un sous-agent (General Agent). Ecris toi-meme le code directement dans les fichiers avec Write et Edit.
-- **MODE AUTONOME NON-INTERACTIF :** Ne pose JAMAIS de question et ne propose JAMAIS de choix. Agis directement.
-- **FICHIERS MANQUANTS :** Si un fichier mentionne dans la tache n'existe pas (File not found), cree-le directement avec Write (et declare pub mod ...; dans lib.rs) ou modifie le fichier existant correspondant dans windows-driver/ (ex: OpenFSExtentMap.c/.h).
-- **INTERDICTION ABSOLUE :** Ne touche JAMAIS a ROADMAP_AUTOPILOT.md. Ne lance JAMAIS Install-OpenFS-VMTest.ps1, n'execute JAMAIS un fichier .c directement, et n'utilise JAMAIS de boucle (while, or) dans le shell.
-- **Edition :** Lis chaque fichier existant avec Read avant Edit. Utilise Write pour creer un fichier ou mettre a jour PROGRESS.md.
-- **PowerShell :** Utilise ; (jamais &&). Zero 	odo!(), zero unimplemented!().
+# Regles d'ingenierie OpenFS
 
-## Carte du projet (PROJECT_MAP.md) — OBLIGATOIRE
-- **Avant toute action sur les fichiers :** Lis PROJECT_MAP.md pour connaitre l'arborescence exacte du depot. N'invente jamais de sous-dossiers (windows-driver/ntfs/, windows-driver/opensfs/, etc.).
-- **Apres chaque creation de fichier :** Mets a jour PROJECT_MAP.md en ajoutant une description a cote du nouveau fichier (- \chemin/fichier\ — role).
-- **Shell Windows :** Utilise toujours ; comme separateur de commandes PowerShell (jamais &&).
+## Architecture et edition
+- Lis PROJECT_MAP.md, la mission de la roadmap et les fichiers sources/references concernes avant toute modification.
+- Respecte les chemins existants. N'invente pas de modules, dossiers, formats disque ou API.
+- Travaille sur une seule etape de roadmap a la fois. N'utilise aucun sous-agent.
+- Lis un fichier avant de le modifier. Prefere des changements complets et coherents, sans reecriture inutile.
+- N'ajoute aucun TODO, todo!(), unimplemented!() ou placeholder pour simuler une fonctionnalite terminee.
+- Ne modifie jamais ROADMAP_AUTOPILOT.md, PROJECT_MAP.md ou PROGRESS.md : le superviseur les gere apres validation.
+- Ne fais aucun commit, reset, clean ou push Git. Le superviseur gere les checkpoints et commits.
+- Ne lance jamais Install-OpenFS-VMTest.ps1 et n'execute jamais un fichier .c directement.
 
-## Regle d'execution des outils (ANTI-TIMEOUT / ANTI-BOUCLE)
-- **Un seul fichier a la fois :** N'emets JAMAIS plus de 2 appels Write ou Edit dans le meme tour de reponse (sinon la limite de tokens de sortie coupe la reponse).
-- **Prefere Write complet** sur les petits fichiers plutot que de multiples Edit en chaine.
+## Perimetre
+- Si la ligne de mission contient [NE PAS TOUCHER AU CODE RUST], modifie uniquement windows-driver/*.c, windows-driver/*.h et les tests host C.
+- Sinon, modifie uniquement les composants crates/ et windows-driver/ explicitement concernes par la mission.
+- Ne change pas Cargo.toml, Cargo.lock, les dependances ou l'architecture globale sans necessite demontree.
+- Les sources C du pilote doivent rester compatibles WDK; les tests host C doivent rester user-space et utiliser OPENFS_HOST_TEST.
 
-## Compilation et tests host C (windows-driver/)
-- Chaque suite de test host C (*Tests.c) est compilee en mode user-space avec la macro -DOPENFS_HOST_TEST (ex: cl /nologo /std:c11 /W4 /WX /DOPENFS_HOST_TEST OpenFSSuperblock.c OpenFSLayout.c OpenFSJournal.c OpenFSJournalTests.c /Fe:test.exe).
-- Si tu ajoutes une nouvelle suite *Tests.c (par ex. OpenFSWritePipelineTests.c), elle doit etre autonome en mode -DOPENFS_HOST_TEST et inclure directement ses .c dependants ou etre ajoutee au script de verification.
+## Tests et compte rendu
+- Ajoute des tests pour les comportements nouveaux et les regressions.
+- Pour le C host, enregistre chaque nouveau fichier *Tests.c dans le manifeste scripts/run_c_host_tests.ps1 avec toutes ses dependances .c. Ne compile jamais un test inconnu seul.
+- Lance les tests pertinents disponibles, sans pretendre avoir execute ceux qui ne le sont pas.
+- Termine par un compte rendu court : fichiers modifies, comportement, tests executes et resultats.
+- Ne lance pas de commandes shell longues ou de generations massives. Une etape, un objectif, des changements controles.
 
-## Interdiction d'ecrasement (Write) sur fichiers C/Rust existants
-- **N'utilise JAMAIS Write sur un fichier .c, .h ou .rs qui existe deja** : utilise uniquement Edit pour ajouter des fonctions ou des blocs sans supprimer le code existant.
+## Modele local
+- Modele configure : Qwen 3 14B, contexte 32K. Le prompt est volontairement court; conserve le contexte pour le code et les erreurs utiles.
