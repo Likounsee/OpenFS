@@ -70,7 +70,7 @@ while ($true) {
     }
 
     $rustProtected = $nextTask -match '\[NE PAS TOUCHER AU CODE RUST'
-    $scope = if ($rustProtected) { "windows-driver/*.c, windows-driver/*.h et tests host C uniquement." } else { "crates/ et windows-driver/ selon la mission; ne modifie aucun autre fichier." }
+    $scope = if ($rustProtected) { "windows-driver/*.c, windows-driver/*.h, tests host C et scripts/run_c_host_tests.ps1 si une nouvelle suite est ajoutee." } else { "crates/ et windows-driver/ selon la mission; scripts/run_c_host_tests.ps1 uniquement si une nouvelle suite C est ajoutee." }
     $diagnosticBlock = ""
     if ($lastDiagnostic) {
         $diagnosticBlock = [Environment]::NewLine + "Diagnostic precedent (corrige-le, ne le repete pas) :" + [Environment]::NewLine + $lastDiagnostic
@@ -113,8 +113,8 @@ $diagnosticBlock
     $newFiles = @(Get-GitOutput @("ls-files", "--others", "--exclude-standard"))
     $changedPaths = @($trackedChanges + $stagedChanges + $newFiles | Where-Object { $_ } | Sort-Object -Unique)
     $allowed = @($changedPaths | Where-Object {
-        if ($rustProtected) { $_.StartsWith("windows-driver/") }
-        else { $_.StartsWith("windows-driver/") -or $_.StartsWith("crates/") }
+        if ($rustProtected) { $_.StartsWith("windows-driver/") -or $_ -eq "scripts/run_c_host_tests.ps1" }
+        else { $_.StartsWith("windows-driver/") -or $_.StartsWith("crates/") -or $_ -eq "scripts/run_c_host_tests.ps1" }
     })
     $outsideScope = @($changedPaths | Where-Object { $allowed -notcontains $_ })
     $hasCodeChanges = @($allowed | Where-Object { $_ -match '^(crates|windows-driver)/' }).Count -gt 0
