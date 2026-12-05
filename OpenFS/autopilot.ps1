@@ -150,12 +150,21 @@ while ($true) {
     $baseCommit = (Get-GitOutput @("rev-parse", "HEAD") | Select-Object -First 1).Trim()
     $roadmapPath = Join-Path $PSScriptRoot "ROADMAP_AUTOPILOT.md"
     $roadmap = [System.IO.File]::ReadAllText($roadmapPath)
-    $nextTask = ($roadmap -split '\r?\n' | Where-Object { $_ -match '^- \[ \]' } | Select-Object -First 1)
+    # Accepte les fins de ligne Windows, Unix et les anciens CR isoles de la feuille de route.
+    $nextTask = ($roadmap -split '\r\n|\n|\r' | Where-Object { $_ -match '^- \[ \]' } | Select-Object -First 1)
 
     if (-not $nextTask) {
-        Write-Log "Toutes les etapes de la roadmap sont cochees."
+        Write-Log "Toutes les etapes de la feuille de route sont terminees."
         break
     }
+
+    $rustProtected = $nextTask -match '\[SCOPE:C_ONLY\]|\[NE PAS TOUCHER AU CODE RUST'
+    $taskDisplay = $nextTask -replace '^\- \[ \]\s*', ''
+    $taskDisplay = $taskDisplay -replace '\s*\[SCOPE:C_ONLY\]\s*$', ''
+    $taskDisplay = $taskDisplay -replace '\s*\[NE PAS TOUCHER AU CODE RUST[^\]]*\]\s*$', ''
+    $taskDisplay = $taskDisplay -replace '\*\*', ''
+    $taskDisplay = $taskDisplay.Replace([string][char]96, '')
+    $taskDisplay = $taskDisplay.Trim()
 
     if ($nextTask -ne $lastTask) {
         $lastTask = $nextTask
@@ -164,12 +173,11 @@ while ($true) {
     }
     $attempts++
     if ($attempts -gt $MaxAttemptsPerStep) {
-        Write-Log "Arret apres $MaxAttemptsPerStep echecs sur la meme etape : $nextTask"
+        Write-Log "Arret apres $MaxAttemptsPerStep tentatives sur la meme etape : $taskDisplay"
         break
     }
 
-    $rustProtected = $nextTask -match '\[NE PAS TOUCHER AU CODE RUST'
-    $scope = if ($rustProtected) { "windows-driver/*.c, windows-driver/*.h, tests host C et scripts/run_c_host_tests.ps1 si une nouvelle suite est ajoutee." } else { "crates/ et windows-driver/ selon la mission; scripts/run_c_host_tests.ps1 uniquement si une nouvelle suite C est ajoutee." }
+    $scope = if ($rustProtected) { "Uniquement windows-driver/*.c, windows-driver/*.h, tests host C et scripts/run_c_host_tests.ps1 si une nouvelle suite est ajoutee." } else { "crates/ et windows-driver/ selon la mission; scripts/run_c_host_tests.ps1 uniquement si une nouvelle suite C est ajoutee." }
     $diagnosticBlock = ""
     if ($lastDiagnostic) {
         $diagnosticBlock = [Environment]::NewLine + "Diagnostic precedent (corrige-le, ne le repete pas) :" + [Environment]::NewLine + $lastDiagnostic
@@ -177,7 +185,7 @@ while ($true) {
 
     $prompt = @"
 Francais. Une seule etape, sans question ni sous-agent. Lis PROJECT_MAP.md et les fichiers sources utiles avant toute edition.
-TACHE : $nextTask
+MISSION : $taskDisplay
 PERIMETRE : $scope
 REGLES : aucun changement de roadmap, aucun commit/push Git, aucun fichier invente hors arborescence. Pas de TODO/unimplemented. Modifications minimales mais completes; tests associes obligatoires. Ne reecris pas un fichier sans necessite.
 Lance les tests pertinents si possible. Le superviseur executera fmt, tests Rust, Clippy et toutes les suites host C. Ne declare jamais une validation non executee.
@@ -186,11 +194,20 @@ $diagnosticBlock
 "@
     [System.IO.File]::WriteAllText($PromptFile, $prompt, (New-Object System.Text.UTF8Encoding($false)))
     Remove-Item -LiteralPath $ValidationLog -Force -ErrorAction SilentlyContinue
-    Write-Log "Debut tentative $attempts/$MaxAttemptsPerStep : $nextTask"
+    Write-Host ""
+    Write-Host "============================================================" -ForegroundColor DarkCyan
+    Write-Host "  OPENFS AUTOPILOT  |  DEVELOPPEMENT" -ForegroundColor Cyan
+    Write-Host "============================================================" -ForegroundColor DarkCyan
+    Write-Host "  Mission   : $taskDisplay" -ForegroundColor White
+    Write-Host "  Tentative : $attempts / $MaxAttemptsPerStep" -ForegroundColor Gray
+    Write-Host "  Perimetre : $scope" -ForegroundColor Gray
+    Write-Host "------------------------------------------------------------" -ForegroundColor DarkCyan
+    Write-Log "Demarrage de la tentative $attempts/$MaxAttemptsPerStep."
 
     # Le message positionnel doit preceder --file : cette option accepte un tableau
     # et peut absorber les arguments positionnels places apres le dernier --file.
     $arguments = 'run --model "' + $Model + '" --auto "Lis le prompt de tache joint ainsi que PROJECT_MAP.md, puis execute strictement la mission." --file "' + $PromptFile + '" --file "PROJECT_MAP.md"'
+    Write-Host "  Analyse et implementation en cours avec le modele local..." -ForegroundColor Yellow
     $process = Start-Process -FilePath "opencode" -ArgumentList $arguments -NoNewWindow -PassThru
     $agentTimedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)
     if ($agentTimedOut) {
@@ -202,6 +219,7 @@ $diagnosticBlock
         $agentExitCode = $process.ExitCode
     }
 
+    Write-Log "Agent termine avec le code de sortie $agentExitCode."
     $headAfterAgent = (Get-GitOutput @("rev-parse", "HEAD") | Select-Object -First 1).Trim()
     if ($headAfterAgent -ne $baseCommit) {
         Write-Log "ERREUR : l'agent a modifie HEAD malgre l'interdiction. Arret sans rollback de commit."
