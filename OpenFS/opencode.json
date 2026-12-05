@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "https://opencode.ai/config.json",
   "provider": {
     "ollama": {
@@ -12,7 +12,7 @@
           "name": "Qwen 3 14B (32K)",
           "limit": {
             "context": 32768,
-            "output": 4096
+            "output": 8000
           }
         }
       }
