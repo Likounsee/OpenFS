@@ -1,0 +1,58 @@
+# Roadmap Atomique OpenFS
+
+- [ ] Etape 01a [SCOPE:C_ONLY] : Declarations et signatures OpenFsPublishJournalTransaction dans windows-driver/OpenFSJournal.h et windows-driver/OpenFSDeviceIo.h.
+- [ ] Etape 01b [SCOPE:C_ONLY] : Implementation OpenFsPublishJournalTransaction dans windows-driver/OpenFSJournal.c et cablage dans windows-driver/OpenFSDeviceIo.c.
+- [ ] Etape 01c [SCOPE:C_ONLY] : Tests host C pour OpenFsPublishJournalTransaction et mise a jour scripts/run_c_host_tests.ps1 si besoin.
+- [ ] Etape 01d [SCOPE:FULL] : Alignement et tests unitaires OpenFsPublishJournalTransaction dans crates/openfs-format.
+- [ ] Etape 02a [SCOPE:C_ONLY] : Declarations et structures bitmap multi-groupes dans windows-driver/OpenFSBitmap.h.
+- [ ] Etape 02b [SCOPE:C_ONLY] : Recherche 64 bits, allocation contigue preferentielle et CRC32C par bloc dans windows-driver/OpenFSBitmap.c.
+- [ ] Etape 02c [SCOPE:C_ONLY] : Liberation differee post-commit et tests host C (fragmentation, STATUS_DISK_FULL) pour le bitmap.
+- [ ] Etape 02d [SCOPE:FULL] : Allocateur bitmap multi-groupes et tests unitaires dans crates/openfs-block.
+- [ ] Etape 03a [SCOPE:C_ONLY] : Structures B+Tree d'extents et Inline Data (128B / 4KB / trous PhysicalLba == 0) dans windows-driver/OpenFSExtent.h.
+- [ ] Etape 03b [SCOPE:C_ONLY] : Insertion, split, merge, recherche d'intervalle et conversion Inline Data <-> Extent dans windows-driver/OpenFSExtent.c.
+- [ ] Etape 03c [SCOPE:C_ONLY] : Tests host C complets sur le B+Tree d'extents et cas limites.
+- [ ] Etape 03d [SCOPE:FULL] : B+Tree d'extents dans crates/openfs-core/src/extent.rs et tests de parite sur 10 000 extents aleatoires.
+- [ ] Etape 04a [SCOPE:C_ONLY] : Planification OpenFsPlanWriteRange dans windows-driver/OpenFSDeviceIo.c (recouvrements, CoW vs aligne, pre-allocation, EOF/VDL sans mutation).
+- [ ] Etape 04b [SCOPE:C_ONLY] : Tests host C de OpenFsPlanWriteRange (chevauchements, trous, saturation, non-mutation avant commit).
+- [ ] Etape 04c [SCOPE:FULL] : Planification d'ecriture equivalente dans crates/openfs-core.
+- [ ] Etape 05a [SCOPE:C_ONLY] : Verrous FCB ordonnes et pipeline OpenFsPlanWriteRange -> OpenFsPublishJournalTransaction -> OpenFsWriteVolumeBlocks.
+- [ ] Etape 05b [SCOPE:C_ONLY] : Mise a jour atomique extents / FileSize (EOF) / ValidDataLength (VDL) et liberation memoire garantie sur erreur.
+- [ ] Etape 05c [SCOPE:C_ONLY] : Suite complete de tests host C pour le pipeline IRP_MJ_WRITE journalise.
+- [ ] Etape 06a [SCOPE:C_ONLY] : OpenFsRecoverJournal au montage (Tail -> Head, TxId, CRC32C, rejeu transactions commitees, troncature orphelines, Superblock).
+- [ ] Etape 06b [SCOPE:C_ONLY] : Tests host C de recuperation apres crash et injection de pannes a differents offsets.
+- [ ] Etape 06c [SCOPE:FULL] : OpenFsVolume::open et recuperation dans crates/openfs-core/src/recovery.rs.
+- [ ] Etape 07a [SCOPE:C_ONLY] : Pliage de casse Unicode et validation caracteres interdits Windows dans windows-driver/OpenFSDir.h et OpenFSDir.c.
+- [ ] Etape 07b [SCOPE:C_ONLY] : Indexation B+Tree (CaseFoldedHash64, ExactUtf8Name), collisions et tests host C dans OpenFSDir.c.
+- [ ] Etape 07c [SCOPE:FULL] : B+Tree de repertoires Unicode dans crates/openfs-core/src/dir.rs et test de charge 50 000 entrees.
+- [ ] Etape 08a [SCOPE:C_ONLY] : Traversee de chemin depuis RootInodeNumber, RelatedFileObject et trailing backslash dans OpenFSVolume.c.
+- [ ] Etape 08b [SCOPE:C_ONLY] : Creation journalisee (FILE_CREATE, FILE_OPEN_IF), initialisation FCB / CCB et tests host C dans OpenFSVolume.c.
+- [ ] Etape 09a [SCOPE:C_ONLY] : FILE_OVERWRITE, FILE_OVERWRITE_IF, FILE_SUPERSEDE et partage Windows (IoCheckShareAccess / IoSetShareAccess / IoUpdateShareAccess / IoRemoveShareAccess).
+- [ ] Etape 09b [SCOPE:C_ONLY] : FILE_DELETE_ON_CLOSE dans CCB, rejet repertoire non vide (STATUS_DIRECTORY_NOT_EMPTY) et tests host C.
+- [ ] Etape 10a [SCOPE:C_ONLY] : IRP_MJ_READ : STATUS_END_OF_FILE, zeros sur trous (PhysicalLba == 0) et plage VDL..EOF.
+- [ ] Etape 10b [SCOPE:C_ONLY] : Lectures non alignees sur secteur via buffers NonPagedPoolNx et tests host C.
+- [ ] Etape 11a [SCOPE:C_ONLY] : IRP_MJ_QUERY_INFORMATION : FileBasicInformation, FileStandardInformation, FileInternalInformation, FileEaInformation, FileAccessInformation, FilePositionInformation.
+- [ ] Etape 11b [SCOPE:C_ONLY] : IRP_MJ_QUERY_INFORMATION : FileModeInformation, FileAlignmentInformation, FileNameInformation, FileAllInformation, FileNetworkOpenInformation, FileAttributeTagInformation, FileStreamInformation + tests host C.
+- [ ] Etape 12a [SCOPE:C_ONLY] : IRP_MJ_SET_INFORMATION (1) : FileBasicInformation, FilePositionInformation, FileValidDataLengthInformation.
+- [ ] Etape 12b [SCOPE:C_ONLY] : IRP_MJ_SET_INFORMATION (1) : FileEndOfFileInformation et FileAllocationInformation + tests host C.
+- [ ] Etape 13a [SCOPE:C_ONLY] : IRP_MJ_SET_INFORMATION (2) : FileDispositionInformation / FileDispositionInformationEx.
+- [ ] Etape 13b [SCOPE:C_ONLY] : IRP_MJ_SET_INFORMATION (2) : FileRenameInformation / FileRenameInformationEx (transaction WAL unique, ReplaceIfExists, ParentInodeId, anti-boucle) + tests host C.
+- [ ] Etape 14a [SCOPE:C_ONLY] : IRP_MJ_DIRECTORY_CONTROL / IRP_MN_QUERY_DIRECTORY : iteration stateful CCB, ., .., masques et flags.
+- [ ] Etape 14b [SCOPE:C_ONLY] : Remplissage aligne 8 octets des structures directory query + tests host C.
+- [ ] Etape 15 [SCOPE:C_ONLY] : OpenFSCache.c/.h : CcInitializeCacheMap, FSRTL_ADVANCED_FCB_HEADER, SectionObjectPointers et 4 callbacks ERESOURCE + tests host C.
+- [ ] Etape 16 [SCOPE:C_ONLY] : OpenFSVolume.c : Cached (CcCopyRead/CcCopyWrite), Non-Cached (CcFlushCache) et IRP_PAGING_IO / IRP_NOCACHE (sans toucher EOF ni WAL).
+- [ ] Etape 17 [SCOPE:C_ONLY] : IRP_MJ_CLEANUP, IRP_MJ_CLOSE et IRP_MJ_LOCK_CONTROL (FsRtlFastUnlockAll, IoRemoveShareAccess, CcUninitializeCacheMap, DeletePending, verrous octets).
+- [ ] Etape 18 [SCOPE:C_ONLY] : IRP_MJ_FILE_SYSTEM_CONTROL (FSCTL_*) et IRP_MJ_QUERY_VOLUME_INFORMATION (FileFs*Information).
+- [ ] Etape 19a [SCOPE:FULL] : Table SECURITY_DESCRIPTOR deduplicated (BLAKE3-256, SecurityId u64, refcount) dans crates/openfs-format/src/security.rs.
+- [ ] Etape 19b [SCOPE:C_ONLY] : OpenFSSecurity.c/.h : RtlValidRelativeSecurityDescriptor, deduplication, GC et parite Rust/C.
+- [ ] Etape 20 [SCOPE:C_ONLY] : IRP_MJ_QUERY_SECURITY, IRP_MJ_SET_SECURITY, SeAssignSecurityEx et SeAccessCheck dans IRP_MJ_CREATE.
+- [ ] Etape 21 [SCOPE:FULL] : Attributs etendus (IRP_MJ_QUERY_EA / IRP_MJ_SET_EA / xattr) et journalisation atomique.
+- [ ] Etape 22a [SCOPE:FULL] : Compression bloc 4KB (LZ4/ZSTD) et chiffrement authentifie (XTS-AES-256 / BLAKE3, Argon2id + HKDF-BLAKE3) dans crates/openfs-core.
+- [ ] Etape 22b [SCOPE:C_ONLY] : OpenFSCrypto.c/.h : compression/chiffrement cote pilote et verification integrite a la lecture.
+- [ ] Etape 23 [SCOPE:FULL] : Snapshots CoW instantanes O(1) et FSCTL_DUPLICATE_EXTENTS_TO_FILE.
+- [ ] Etape 24a [SCOPE:FULL] : mkfs.openfs et inspect dans crates/openfs-tool.
+- [ ] Etape 24b [SCOPE:FULL] : fsck.openfs dans crates/openfs-tool (superblocks, journal, B+Tree, bitmap, /lost+found).
+- [ ] Etape 25 [SCOPE:FULL] : Adaptateur natif Linux FUSE dans crates/openfs-linux avec mappage UID/GID/modes vers ACLs.
+- [ ] Etape 26 [SCOPE:FULL] : Adaptateur natif macOS dans crates/openfs-macos (com.apple.*, resource forks, NFD/NFC, casse configurable).
+- [ ] Etape 27a [SCOPE:FULL] : Fuzzing, chaos / crash-recovery et concurrence dans crates/openfs-core/tests/.
+- [ ] Etape 27b [SCOPE:C_ONLY] : Tests de robustesse / chaos cote windows-driver/tests/ (zero BSOD, zero fuite memoire).
+- [ ] Etape 28 [SCOPE:FULL] : Benchmarks openfs-tool bench, parite image .img multi-OS et validation finale (cargo fmt, test, clippy -D warnings, tests host C).

@@ -1,8 +1,30 @@
+# === GUARDRAILS_OPENFS_START ===
+$MaxAttemptsPerStep = 3
+$GuardrailLogPath = Join-Path $PSScriptRoot "autopilot_guardrails.log"
+
+function Write-GuardrailEvent {
+    param([string]$Text)
+    $entry = "[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Text
+    Write-Output $entry
+    Add-Content -LiteralPath $GuardrailLogPath -Value $entry -Encoding UTF8
+}
+
+function Get-OutsideScopeFiles {
+    param(
+        [string[]]$ChangedPaths,
+        [bool]$StrictCOnly
+    )
+    if (-not $StrictCOnly) { return @() }
+    return @($ChangedPaths | Where-Object {
+        $_ -match "^crates/" -or ($_ -notmatch "^windows-driver/" -and $_ -ne "scripts/run_c_host_tests.ps1")
+    })
+}
+# === GUARDRAILS_OPENFS_END ===
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
-# Qwen 3 14B local : contexte 32K, generation maximale configuree a 8K.
-$Model = "ollama/qwen3-32k"
+# Qwen 2.5 Coder 14B local : contexte 32K, generation maximale configuree a 8K.
+$Model = "ollama/qwen2.5-coder:14b"
 $TimeoutSeconds = 1200
 $MaxAttemptsPerStep = 3
 $RemoteBranch = "origin/OpenFS"
@@ -148,7 +170,7 @@ while ($true) {
     [void](Sync-RemoteIfAvailable)
 
     $baseCommit = (Get-GitOutput @("rev-parse", "HEAD") | Select-Object -First 1).Trim()
-    $roadmapPath = Join-Path $PSScriptRoot "ROADMAP_AUTOPILOT.md"
+    $roadmapPath = Join-Path $PSScriptRoot "ROADMAP_ATOMIC.md"
     $roadmap = [System.IO.File]::ReadAllText($roadmapPath)
     # Accepte les fins de ligne Windows, Unix et les anciens CR isoles de la feuille de route.
     $nextTask = ($roadmap -split '\r\n|\n|\r' | Where-Object { $_ -match '^- \[ \]' } | Select-Object -First 1)
@@ -271,7 +293,7 @@ $diagnosticBlock
         $progressPath = Join-Path $PSScriptRoot "PROGRESS.md"
         $progressLine = "Etape validee le $(Get-Date -Format 'yyyy-MM-dd HH:mm') : $taskDisplay."
         Add-Content -LiteralPath $progressPath -Value ([Environment]::NewLine + $progressLine + [Environment]::NewLine + "Validation : fmt, tests Rust, Clippy et host C.")
-        $gitAdd = Invoke-GitCapture @("add", "--", "crates/", "windows-driver/", "scripts/run_c_host_tests.ps1", "ROADMAP_AUTOPILOT.md", "PROJECT_MAP.md", "PROGRESS.md")
+        $gitAdd = Invoke-GitCapture @("add", "--", "crates/", "windows-driver/", "scripts/run_c_host_tests.ps1", "ROADMAP_ATOMIC.md", "PROJECT_MAP.md", "PROGRESS.md")
         if ($gitAdd.ExitCode -ne 0) {
             Restore-CleanCheckpoint $baseCommit
             throw "git add a echoue."

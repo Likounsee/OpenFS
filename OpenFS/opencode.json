@@ -1,21 +1,21 @@
 {
-  "$schema": "https://opencode.ai/config.json",
-  "provider": {
-    "ollama": {
-      "npm": "@ai-sdk/openai-compatible",
-      "name": "Ollama (Local)",
-      "options": {
-        "baseURL": "http://localhost:11434/v1"
-      },
-      "models": {
-        "qwen3-32k": {
-          "name": "Qwen 3 14B (32K)",
-          "limit": {
-            "context": 32768,
-            "output": 8000
-          }
-        }
-      }
-    }
-  }
+    "$schema":  "https://opencode.ai/config.json",
+    "provider":  {
+                     "ollama":  {
+                                    "npm":  "@ai-sdk/openai-compatible",
+                                    "name":  "Ollama (Local)",
+                                    "options":  {
+                                                    "baseURL":  "http://localhost:11434/v1"
+                                                },
+                                    "models":  {
+                                                   "qwen2.5-coder:14b":  {
+                                                                             "name":  "Qwen 2.5 Coder 14B",
+                                                                             "limit":  {
+                                                                                           "context":  32768,
+                                                                                           "output":  8000
+                                                                                       }
+                                                                         }
+                                               }
+                                }
+                 }
 }

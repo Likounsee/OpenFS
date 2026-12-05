@@ -24,4 +24,4 @@
 - Ne lance pas de commandes shell longues ou de generations massives. Une etape, un objectif, des changements controles.
 
 ## Modele local
-- Modele configure : Qwen 3 14B, contexte 32K. Le prompt est volontairement court; conserve le contexte pour le code et les erreurs utiles.
+- Modele configure : Qwen 2.5 Coder 14B, contexte 32K. Le prompt est volontairement court; conserve le contexte pour le code et les erreurs utiles.
