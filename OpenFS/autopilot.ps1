@@ -21,37 +21,59 @@ function Write-Log([string]$Message) {
     Write-Host $line
 }
 
+function Invoke-GitCapture([string[]]$Arguments) {
+    # Windows PowerShell 5.1 transforme parfois stderr des executables natifs
+    # en ErrorRecord bloquants lorsque ErrorActionPreference vaut Stop.
+    # On neutralise ce comportement uniquement pendant l'appel Git, puis on
+    # controle explicitement son code de sortie.
+    $previousPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"
+        $output = @(& git @Arguments 2>&1)
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousPreference
+    }
+
+    return [pscustomobject]@{
+        Output = @($output | ForEach-Object { [string]$_ })
+        ExitCode = $exitCode
+    }
+}
+
 function Get-GitOutput([string[]]$Arguments) {
-    $output = & git @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "Commande git echouee : git $($Arguments -join ' ')" }
-    return @($output)
+    $result = Invoke-GitCapture $Arguments
+    if ($result.ExitCode -ne 0) { throw "Commande git echouee : git $($Arguments -join ' ')" }
+    return @($result.Output)
 }
 
 function Restore-CleanCheckpoint([string]$Commit) {
     Write-Log "Restauration du checkpoint $Commit."
-    & git restore --source=$Commit --staged --worktree -- .
-    if ($LASTEXITCODE -ne 0) { throw "Echec de restauration Git." }
-    & git clean -fd -- .
-    if ($LASTEXITCODE -ne 0) { throw "Echec du nettoyage des fichiers non suivis." }
+    $restore = Invoke-GitCapture @("restore", "--source=$Commit", "--staged", "--worktree", "--")
+    if ($restore.ExitCode -ne 0) { throw "Echec de restauration Git." }
+    $clean = Invoke-GitCapture @("clean", "-fd", "--")
+    if ($clean.ExitCode -ne 0) { throw "Echec du nettoyage des fichiers non suivis." }
 }
 
 function Sync-RemoteIfAvailable {
     # Toute la production et les validations restent locales. Le reseau ne sert
     # qu'a recuperer/publier les commits deja sauvegardes localement.
-    $fetchOutput = & git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=15 fetch origin OpenFS 2>&1
-    if ($LASTEXITCODE -ne 0) {
+    $fetch = Invoke-GitCapture @("-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=15", "fetch", "origin", "OpenFS")
+    if ($fetch.ExitCode -ne 0) {
         Write-Log "Reseau distant indisponible ou fetch refuse; poursuite hors ligne. Les commits restent locaux."
         return $false
     }
 
-    & git show-ref --verify --quiet "refs/remotes/$RemoteBranch"
-    if ($LASTEXITCODE -ne 0) {
+    $remoteRef = Invoke-GitCapture @("show-ref", "--verify", "--quiet", "refs/remotes/$RemoteBranch")
+    if ($remoteRef.ExitCode -ne 0) {
         Write-Log "Reference distante $RemoteBranch introuvable; poursuite locale sans synchronisation."
         return $false
     }
 
-    $counts = (& git rev-list --left-right --count "HEAD...$RemoteBranch" 2>$null)
-    if ($LASTEXITCODE -ne 0 -or -not $counts) {
+    $comparison = Invoke-GitCapture @("rev-list", "--left-right", "--count", "HEAD...$RemoteBranch")
+    $counts = $comparison.Output
+    if ($comparison.ExitCode -ne 0 -or -not $counts) {
         Write-Log "Impossible de comparer la branche distante; poursuite locale."
         return $false
     }
@@ -67,16 +89,17 @@ function Sync-RemoteIfAvailable {
 
     if ($behind -gt 0) {
         Write-Log "$behind commit(s) distant(s) a recuperer; tentative de rebase sans merge."
-        & git rebase $RemoteBranch
-        if ($LASTEXITCODE -ne 0) {
-            & git rebase --abort 2>&1 | Out-Null
+        $rebase = Invoke-GitCapture @("rebase", $RemoteBranch)
+        if ($rebase.ExitCode -ne 0) {
+            [void](Invoke-GitCapture @("rebase", "--abort"))
             Write-Log "Rebase impossible (conflit ou erreur). Aucun commit local supprime; developpement local continue."
             return $false
         }
     }
 
-    $counts = (& git rev-list --left-right --count "HEAD...$RemoteBranch" 2>$null)
-    if ($LASTEXITCODE -ne 0 -or -not $counts) {
+    $comparison = Invoke-GitCapture @("rev-list", "--left-right", "--count", "HEAD...$RemoteBranch")
+    $counts = $comparison.Output
+    if ($comparison.ExitCode -ne 0 -or -not $counts) {
         Write-Log "Comparaison apres rebase impossible; commits conserves localement."
         return $false
     }
@@ -85,8 +108,8 @@ function Sync-RemoteIfAvailable {
 
     if ($ahead -gt 0) {
         Write-Log "$ahead commit(s) local(aux) a publier."
-        & git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=15 push origin "HEAD:refs/heads/OpenFS"
-        if ($LASTEXITCODE -ne 0) {
+        $push = Invoke-GitCapture @("-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=15", "push", "origin", "HEAD:refs/heads/OpenFS")
+        if ($push.ExitCode -ne 0) {
             Write-Log "Push impossible; commits conserves localement. Nouvelle tentative au prochain cycle."
             return $false
         }
@@ -222,15 +245,15 @@ $diagnosticBlock
         $progressPath = Join-Path $PSScriptRoot "PROGRESS.md"
         $progressLine = "Etape validee le $(Get-Date -Format 'yyyy-MM-dd HH:mm') : $($nextTask -replace '^- \[ \] ', '')."
         Add-Content -LiteralPath $progressPath -Value ([Environment]::NewLine + $progressLine + [Environment]::NewLine + "Validation : fmt, tests Rust, Clippy et host C.")
-        & git add -- crates/ windows-driver/ scripts/run_c_host_tests.ps1 ROADMAP_AUTOPILOT.md PROJECT_MAP.md PROGRESS.md
-        if ($LASTEXITCODE -ne 0) {
+        $gitAdd = Invoke-GitCapture @("add", "--", "crates/", "windows-driver/", "scripts/run_c_host_tests.ps1", "ROADMAP_AUTOPILOT.md", "PROJECT_MAP.md", "PROGRESS.md")
+        if ($gitAdd.ExitCode -ne 0) {
             Restore-CleanCheckpoint $baseCommit
             throw "git add a echoue."
         }
 
         $stepLabel = if ($nextTask -match 'Etape \d+') { $matches[0] } else { "step" }
-        & git commit -m "autopilot: $stepLabel validated"
-        if ($LASTEXITCODE -ne 0) {
+        $gitCommit = Invoke-GitCapture @("commit", "-m", "autopilot: $stepLabel validated")
+        if ($gitCommit.ExitCode -ne 0) {
             Restore-CleanCheckpoint $baseCommit
             throw "Commit de l'etape validee impossible."
         }
