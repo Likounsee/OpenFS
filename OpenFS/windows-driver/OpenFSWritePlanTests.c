@@ -1,112 +1,91 @@
-#include "OpenFSVolume.h"
-#include "OpenFSBitmap.h"
-#include "OpenFSJournal.h"
 #include "OpenFSWritePlan.h"
+#include <assert.h>
+#include <stdio.h>
 
-// Test case 1: Write to empty volume
-void TestWriteToEmptyVolume() {
-    OPENFS_VOLUME volume = {0};
-    OPENFS_EXTENT newExtent = {100, 200}; // Start=100, End=200
-    OPENFS_WRITE_PLAN plan = {0};
-    
-    // Expected: Allocate new blocks from 100-200
-    // Perform the write plan operation
-    OpenFsPlanWriteRange(&volume, &newExtent, FALSE, &plan);
-    
-    // Verify results
-    ASSERT(plan.OperationCount == 1);
-    ASSERT(plan.Operations[0].Type == WRITE_OPERATION_OVERWRITE);
-    ASSERT(plan.Operations[0].Extent.Start == 100);
-    ASSERT(plan.Operations[0].Extent.End == 200);
-    ASSERT(volume.EndOfData == 200 - 100 + 1);
+static void
+test_multi_extent_partial_range(void)
+{
+    const OPENFS_EXTENT extents[] = {
+        { 0, 100, 2 },
+        { 2, 200, 3 }
+    };
+    ULONGLONG blocks[3] = { 0, 0, 0 };
+    ULONG required = 0;
+
+    assert(OpenFsBuildWriteBlockPlan(extents, 2, 5u * 4096u,
+        4096u, 4090u, 8198u, 50, 900, 1000,
+        blocks, 3, &required) == STATUS_SUCCESS);
+    assert(required == 3);
+    assert(blocks[0] == 100);
+    assert(blocks[1] == 101);
+    assert(blocks[2] == 200);
 }
 
-// Test case 2: Copy-on-write with overlapping extent
-void TestCopyOnWriteWithOverlap() {
-    OPENFS_VOLUME volume = {0};
-    OPENFS_EXTENT existingExtent = {150, 250}; // Start=150, End=250
-    OPENFS_EXTENT newExtent = {180, 220}; // Start=180, End=220
-    OPENFS_WRITE_PLAN plan = {0};
-    
-    // Add existing extent to volume
-    volume.Extents[0] = existingExtent;
-    volume.ExtentCount = 1;
-    
-    // Perform copy-on-write operation
-    OpenFsPlanWriteRange(&volume, &newExtent, TRUE, &plan);
-    
-    // Verify results
-    ASSERT(plan.OperationCount == 2);
-    ASSERT(plan.Operations[0].Type == WRITE_OPERATION_COPY_ON_WRITE);
-    ASSERT(plan.Operations[0].Extent.Start == 150);
-    ASSERT(plan.Operations[0].Extent.End == 179);
-    ASSERT(plan.Operations[1].Type == WRITE_OPERATION_COPY_ON_WRITE);
-    ASSERT(plan.Operations[1].Extent.Start == 220);
-    ASSERT(plan.Operations[1].Extent.End == 250);
-    ASSERT(volume.EndOfData == 250 - 150 + 1);
+static void
+test_empty_write_is_noop(void)
+{
+    ULONG required = 99;
+    assert(OpenFsBuildWriteBlockPlan(NULL, 0, 0, 4096,
+        MAXULONGLONG, 0, 10, 90, 100, NULL, 0,
+        &required) == STATUS_SUCCESS);
+    assert(required == 0);
 }
 
-// Test case 3: Overwrite with overlapping extent
-void TestOverwriteWithOverlap() {
-    OPENFS_VOLUME volume = {0};
-    OPENFS_EXTENT existingExtent = {150, 250}; // Start=150, End=250
-    OPENFS_EXTENT newExtent = {180, 220}; // Start=180, End=220
-    OPENFS_WRITE_PLAN plan = {0};
-    
-    // Add existing extent to volume
-    volume.Extents[0] = existingExtent;
-    volume.ExtentCount = 1;
-    
-    // Perform overwrite operation
-    OpenFsPlanWriteRange(&volume, &newExtent, FALSE, &plan);
-    
-    // Verify results
-    ASSERT(plan.OperationCount == 1);
-    ASSERT(plan.Operations[0].Type == WRITE_OPERATION_OVERWRITE);
-    ASSERT(plan.Operations[0].Extent.Start == 150);
-    ASSERT(plan.Operations[0].Extent.End == 250);
-    ASSERT(volume.EndOfData == 250 - 150 + 1);
+static void
+test_rejects_eof_extension(void)
+{
+    const OPENFS_EXTENT extents[] = { { 0, 100, 1 } };
+    ULONGLONG blocks[2];
+    ULONG required = 0;
+    assert(OpenFsBuildWriteBlockPlan(extents, 1, 4096, 4096,
+        4095, 2, 50, 900, 1000, blocks, 2,
+        &required) == STATUS_INVALID_PARAMETER);
 }
 
-// Test case 4: Allocate new blocks beyond current volume
-void TestAllocateNewBlocks() {
-    OPENFS_VOLUME volume = {0};
-    OPENFS_EXTENT newExtent = {300, 400}; // Start=300, End=400
-    OPENFS_WRITE_PLAN plan = {0};
-    
-    // Perform write operation
-    OpenFsPlanWriteRange(&volume, &newExtent, FALSE, &plan);
-    
-    // Verify results
-    ASSERT(plan.OperationCount == 1);
-    ASSERT(plan.Operations[0].Type == WRITE_OPERATION_OVERWRITE);
-    ASSERT(plan.Operations[0].Extent.Start == 300);
-    ASSERT(plan.Operations[0].Extent.End == 400);
-    ASSERT(volume.EndOfData == 400 - 300 + 1);
+static void
+test_rejects_sparse_hole(void)
+{
+    const OPENFS_EXTENT extents[] = { { 0, 100, 1 }, { 2, 200, 1 } };
+    ULONGLONG blocks[2];
+    ULONG required = 0;
+    assert(OpenFsBuildWriteBlockPlan(extents, 2, 3u * 4096u, 4096,
+        4096, 4096, 50, 900, 1000, blocks, 2,
+        &required) == STATUS_NOT_FOUND);
+    assert(required == 1);
 }
 
-// Test case 5: Invalid block count
-void TestInvalidBlockCount() {
-    OPENFS_VOLUME volume = {0};
-    OPENFS_EXTENT newExtent = {100, 0}; // Block count=0
-    OPENFS_WRITE_PLAN plan = {0};
-    
-    // Perform write operation
-    OpenFsPlanWriteRange(&volume, &newExtent, FALSE, &plan);
-    
-    // Verify results
-    ASSERT(plan.OperationCount == 0);
-    // Additional validation would check for error handling
+static void
+test_capacity_preflight(void)
+{
+    const OPENFS_EXTENT extents[] = { { 0, 100, 4 } };
+    ULONGLONG blocks[1];
+    ULONG required = 0;
+    assert(OpenFsBuildWriteBlockPlan(extents, 1, 4u * 4096u, 4096,
+        0, 3u * 4096u, 50, 900, 1000, blocks, 1,
+        &required) == STATUS_BUFFER_TOO_SMALL);
+    assert(required == 3);
 }
 
-// Run all test cases
-void RunAllTests() {
-    TestWriteToEmptyVolume();
-    TestCopyOnWriteWithOverlap();
-    TestOverwriteWithOverlap();
-    TestAllocateNewBlocks();
-    TestInvalidBlockCount();
-    
-    // If all tests passed
-    DbgPrint("All tests passed successfully.");
+static void
+test_rejects_aliased_physical_blocks(void)
+{
+    const OPENFS_EXTENT extents[] = { { 0, 100, 1 }, { 1, 100, 1 } };
+    ULONGLONG blocks[2];
+    ULONG required = 0;
+    assert(OpenFsBuildWriteBlockPlan(extents, 2, 2u * 4096u, 4096,
+        0, 2u * 4096u, 50, 900, 1000, blocks, 2,
+        &required) == STATUS_DISK_CORRUPT_ERROR);
+}
+
+int
+main(void)
+{
+    test_multi_extent_partial_range();
+    test_empty_write_is_noop();
+    test_rejects_eof_extension();
+    test_rejects_sparse_hole();
+    test_capacity_preflight();
+    test_rejects_aliased_physical_blocks();
+    puts("OpenFS write-plan tests passed");
+    return 0;
 }

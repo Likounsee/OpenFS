@@ -1,31 +1,56 @@
-#ifndef OPENFS_EXTENT_MAP_H
-#define OPENFS_EXTENT_MAP_H
+#pragma once
 
-#include <windows.h>
+#include "OpenFSSuperblock.h"
 
-typedef struct {
-    ULONGLONG start;
-    ULONGLONG end;
-    BOOLEAN is_compressed;
-} EXTENT, *PEXTENT;
+#define OPENFS_EXTENT_MAP_MAGIC "OFSEXT\0\0"
+#define OPENFS_EXTENT_MAP_HEADER_BYTES 16u
+#define OPENFS_EXTENT_MAP_ENTRY_BYTES 24u
+#define OPENFS_EXTENT_MAP_CHECKSUM_BYTES 4u
 
-typedef struct {
-    ULONGLONG cow_blocks[1]; // Variable-length array
-    ULONGLONG overwrite_blocks[1]; // Variable-length array
-    ULONGLONG new_eof;
-    struct {
-        ULONGLONG start;
-        ULONGLONG end;
-    } vdl_changes[1]; // Variable-length array
-} WRITE_PLAN, *PWRITE_PLAN;
+typedef struct _OPENFS_EXTENT {
+    ULONGLONG LogicalStart;
+    ULONGLONG PhysicalStart;
+    ULONGLONG BlockCount;
+} OPENFS_EXTENT, *POPENFS_EXTENT;
 
-NTSTATUS PlanWriteRange(
-    _In_ PEXTENT existing_extents,
-    _In_ ULONG existing_count,
-    _In_ ULONGLONG new_start,
-    _In_ ULONGLONG new_end,
-    _In_ ULONGLONG block_size,
-    _Out_ PWRITE_PLAN *plan
-);
+/*
+ * Decode and fully validate one checksummed extent-map block.
+ * Extents are copied only after the complete page has passed validation.
+ */
+NTSTATUS
+OpenFsDecodeExtentMapBlock(
+    _In_reads_bytes_(BlockSize) const UCHAR* Bytes,
+    _In_ ULONG BlockSize,
+    _In_ ULONGLONG FileSize,
+    _In_ ULONGLONG DataStartBlock,
+    _In_ ULONGLONG BackupSuperblockBlock,
+    _In_ ULONGLONG TotalBlocks,
+    _Out_ POPENFS_EXTENT Extents,
+    _In_ ULONG ExtentCapacity,
+    _Out_ PULONG ExtentCount
+    );
 
-#endif // OPENFS_EXTENT_MAP_H
+/* Map one logical file block to physical storage; sparse holes return FALSE. */
+NTSTATUS
+OpenFsMapLogicalBlock(
+    _In_reads_(ExtentCount) const OPENFS_EXTENT* Extents,
+    _In_ ULONG ExtentCount,
+    _In_ ULONGLONG LogicalBlock,
+    _Out_ ULONGLONG* PhysicalBlock,
+    _Out_ BOOLEAN* IsAllocated
+    );
+
+/*
+ * Describe the maximal allocated or sparse run containing LogicalBlock.
+ * NextLogicalBlock is the exclusive end, clamped to LogicalBlockCount.
+ */
+NTSTATUS
+OpenFsGetLogicalRun(
+    _In_reads_(ExtentCount) const OPENFS_EXTENT* Extents,
+    _In_ ULONG ExtentCount,
+    _In_ ULONGLONG LogicalBlock,
+    _In_ ULONGLONG LogicalBlockCount,
+    _Out_ ULONGLONG* NextLogicalBlock,
+    _Out_ ULONGLONG* PhysicalBlock,
+    _Out_ BOOLEAN* IsAllocated
+    );
