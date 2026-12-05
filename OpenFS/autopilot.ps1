@@ -50,10 +50,16 @@ function Get-GitOutput([string[]]$Arguments) {
 
 function Restore-CleanCheckpoint([string]$Commit) {
     Write-Log "Restauration du checkpoint $Commit."
-    $restore = Invoke-GitCapture @("restore", "--source=$Commit", "--staged", "--worktree", "--")
-    if ($restore.ExitCode -ne 0) { throw "Echec de restauration Git." }
-    $clean = Invoke-GitCapture @("clean", "-fd", "--")
-    if ($clean.ExitCode -ne 0) { throw "Echec du nettoyage des fichiers non suivis." }
+    $restore = Invoke-GitCapture @("restore", "--source=$Commit", "--staged", "--worktree", "--", ".")
+    if ($restore.ExitCode -ne 0) {
+        $details = ($restore.Output -join [Environment]::NewLine)
+        throw "Echec de restauration Git (exit=$($restore.ExitCode)) : $details"
+    }
+    $clean = Invoke-GitCapture @("clean", "-fd", "--", ".")
+    if ($clean.ExitCode -ne 0) {
+        $details = ($clean.Output -join [Environment]::NewLine)
+        throw "Echec du nettoyage des fichiers non suivis (exit=$($clean.ExitCode)) : $details"
+    }
 }
 
 function Sync-RemoteIfAvailable {
@@ -182,7 +188,9 @@ $diagnosticBlock
     Remove-Item -LiteralPath $ValidationLog -Force -ErrorAction SilentlyContinue
     Write-Log "Debut tentative $attempts/$MaxAttemptsPerStep : $nextTask"
 
-    $arguments = 'run --model "' + $Model + '" --auto --file "' + $PromptFile + '" --file "PROJECT_MAP.md"'
+    # Le message positionnel doit preceder --file : cette option accepte un tableau
+    # et peut absorber les arguments positionnels places apres le dernier --file.
+    $arguments = 'run --model "' + $Model + '" --auto "Lis le prompt de tache joint ainsi que PROJECT_MAP.md, puis execute strictement la mission." --file "' + $PromptFile + '" --file "PROJECT_MAP.md"'
     $process = Start-Process -FilePath "opencode" -ArgumentList $arguments -NoNewWindow -PassThru
     $agentTimedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)
     if ($agentTimedOut) {
