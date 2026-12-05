@@ -2,3 +2,5 @@
 **/*.img
 *.img
 *.tmp
+
+.autopilot_test.log

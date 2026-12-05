@@ -8,11 +8,11 @@ Regles strictes :
 - Utilise ';' (jamais '&&') dans PowerShell. Ne lance jamais Install-OpenFS-VMTest.ps1 ni un fichier .c directement.
 
 Ta mission :
-- [ ] **Étape 03 — B+Tree d'Extents & Inline Data (`crates/openfs-core/src/extent.rs` + `OpenFSExtent.c/.h`) :** Implémenter l'arbre B+Tree complet pour les extents (insertion, scission de nœuds `split`, fusion `merge`, recherche d'intervalle `[LogicalBlock, LogicalBlock + Count)`, conversion automatique Inline Data <= 128B <-> Extent 4KB, gestion des trous épars `PhysicalLba == 0`). Vérifier la parité bit-à-bit Rust/C sur 10 000 extents aléatoires.
+- [ ] **Étape 04 — Planification de plage d'écriture (`OpenFsPlanWriteRange`) :** Implémenter dans `OpenFSDeviceIo.c` et `crates/openfs-core` le calcul complet avant écriture : détection des recouvrements d'extents existants, séparation Copy-on-Write vs écrasement aligné, pré-allocation des nouveaux blocs dans le bitmap, calcul de la nouvelle taille EOF / VDL, et génération du plan de transaction sans muter l'état tant que le journal n'est pas commité.
 
 Ordre d'execution obligatoire :
 1. Lis les fichiers concernes dans crates/ et windows-driver/ avec 'Read'.
 2. Ecris directement le code Rust complet dans crates/ avec 'Write' ou 'Edit' (sans 'todo!()') et ses tests unitaires.
-3. Lance UNE FOIS : 'cargo test --workspace --all-features; cargo clippy --workspace --all-targets --all-features -- -D warnings' et corrige toutes les erreurs.
+3. Lance UNE FOIS : 'cargo test --workspace --all-features --quiet; cargo clippy --workspace --all-targets --all-features -- -D warnings' et corrige toutes les erreurs.
 4. Ecris directement le code C correspondant dans windows-driver/ (et le fichier de tests C associe).
 5. Ecris 2 lignes simples en francais dans PROGRESS.md avec 'Write', puis fais un court resume en francais (2-3 phrases).

@@ -1,0 +1,92 @@
+﻿# PROJECT_MAP.md — Carte officielle des fichiers OpenFS
+
+> **REGLE OBLIGATOIRE POUR L'AGENT :**
+> 1. Lis ce fichier EN PREMIER avant de lire, modifier ou creer un fichier.
+> 2. Ne cree JAMAIS de sous-dossier invente (`ntfs/`, opensfs/, etc.).
+> 3. Des que tu crees un fichier, ajoute sa description ici (- \chemin/fichier\ — role).
+
+## Fichiers du depot
+
+- `.gitignore`
+- `AGENTS.md`
+- `ARCHITECTURE_SPEC.md`
+- `autopilot.log`
+- `autopilot.ps1`
+- `Cargo.lock`
+- `Cargo.toml`
+- `crates/openfs-block/Cargo.toml`
+- `crates/openfs-block/src/balloc.rs`
+- `crates/openfs-block/src/lib.rs`
+- `crates/openfs-core/Cargo.toml`
+- `crates/openfs-core/src/lib.rs`
+- `crates/openfs-core/src/write_range_tests.rs`
+- `crates/openfs-format/Cargo.toml`
+- `crates/openfs-format/src/allocator_extents.rs`
+- `crates/openfs-format/src/basic_repair_tests.rs`
+- `crates/openfs-format/src/checkpoint.rs`
+- `crates/openfs-format/src/crash_sweep.rs`
+- `crates/openfs-format/src/directory_entry.rs`
+- `crates/openfs-format/src/extent_map.rs`
+- `crates/openfs-format/src/inventory_descriptor.rs`
+- `crates/openfs-format/src/journal.rs`
+- `crates/openfs-format/src/journal_engine.rs`
+- `crates/openfs-format/src/legacy_layout.rs`
+- `crates/openfs-format/src/lib.rs`
+- `crates/openfs-format/src/metadata.rs`
+- `crates/openfs-format/src/namespace.rs`
+- `crates/openfs-format/src/verifier.rs`
+- `crates/openfs-format/src/volume.rs`
+- `crates/openfs-partition/Cargo.toml`
+- `crates/openfs-partition/src/lib.rs`
+- `crates/openfs-tool/Cargo.toml`
+- `crates/openfs-tool/src/main.rs`
+- `crates/openfs-tool/src/windows_device.rs`
+- `crates/openfs-tool/tests/cli_file_lifecycle.rs`
+- `opencode.json`
+- `PROGRESS.md`
+- `PROJECT_MAP.md`
+- `ROADMAP_AUTOPILOT.md`
+- `rust-toolchain.toml`
+- `scripts/inspect-usb-disks.ps1`
+- `scripts/mount-openfs-usb.ps1`
+- `update_project_map.ps1`
+- `windows-driver/Install-OpenFS-VMTest.ps1`
+- `windows-driver/OpenFS.inf`
+- `windows-driver/OpenFSBitmap.c`
+- `windows-driver/OpenFSBitmap.h`
+- `windows-driver/OpenFSBitmapTests.c`
+- `windows-driver/OpenFSDeviceIo.c`
+- `windows-driver/OpenFSDeviceIo.h`
+- `windows-driver/OpenFSDeviceIoTests.c`
+- `windows-driver/OpenFSDriver.c`
+- `windows-driver/OpenFSDriver.vcxproj`
+- `windows-driver/OpenFSExtent.c`
+- `windows-driver/OpenFSExtent.h`
+- `windows-driver/OpenFSExtentMap.c`
+- `windows-driver/OpenFSExtentMap.h`
+- `windows-driver/OpenFSExtentMapTests.c`
+- `windows-driver/OpenFSExtentTest.c`
+- `windows-driver/OpenFSInventory.c`
+- `windows-driver/OpenFSInventory.h`
+- `windows-driver/OpenFSInventoryTests.c`
+- `windows-driver/OpenFSJournal.c`
+- `windows-driver/OpenFSJournal.h`
+- `windows-driver/OpenFSJournalTests.c`
+- `windows-driver/OpenFSLayout.c`
+- `windows-driver/OpenFSLayout.h`
+- `windows-driver/OpenFSLayoutTests.c`
+- `windows-driver/OpenFSNamespace.c`
+- `windows-driver/OpenFSNamespace.h`
+- `windows-driver/OpenFSNamespaceTests.c`
+- `windows-driver/OpenFSSuperblock.c`
+- `windows-driver/OpenFSSuperblock.h`
+- `windows-driver/OpenFSSuperblockTests.c`
+- `windows-driver/OpenFSVolume.c`
+- `windows-driver/OpenFSVolume.h`
+- `windows-driver/OpenFSVolumeState.c`
+- `windows-driver/OpenFSVolumeState.h`
+- `windows-driver/OpenFSVolumeStateTests.c`
+- `windows-driver/OpenFSWritePlan.c`
+- `windows-driver/OpenFSWritePlan.h`
+- `windows-driver/OpenFSWritePlanTests.c`
+- `windows-driver/README.md`
