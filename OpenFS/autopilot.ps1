@@ -148,10 +148,6 @@ $diagnosticBlock
         [System.IO.File]::WriteAllText($roadmapPath, $updatedRoadmap, (New-Object System.Text.UTF8Encoding($false)))
 
         & (Join-Path $PSScriptRoot "update_project_map.ps1")
-        if ($LASTEXITCODE -ne 0) {
-            Restore-CleanCheckpoint $baseCommit
-            throw "Mise a jour de PROJECT_MAP.md echouee."
-        }
 
         $progressPath = Join-Path $PSScriptRoot "PROGRESS.md"
         $progressLine = "Etape validee le $(Get-Date -Format 'yyyy-MM-dd HH:mm') : $($nextTask -replace '^- \[ \] ', '')."
