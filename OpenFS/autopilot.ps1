@@ -153,7 +153,7 @@ $diagnosticBlock
         $progressPath = Join-Path $PSScriptRoot "PROGRESS.md"
         $progressLine = "Etape validee le $(Get-Date -Format 'yyyy-MM-dd HH:mm') : $($nextTask -replace '^- \[ \] ', '')."
         Add-Content -LiteralPath $progressPath -Value ([Environment]::NewLine + $progressLine + [Environment]::NewLine + "Validation : fmt, tests Rust, Clippy et host C.")
-        & git add -- crates/ windows-driver/ ROADMAP_AUTOPILOT.md PROJECT_MAP.md PROGRESS.md
+        & git add -- crates/ windows-driver/ scripts/run_c_host_tests.ps1 ROADMAP_AUTOPILOT.md PROJECT_MAP.md PROGRESS.md
         if ($LASTEXITCODE -ne 0) {
             Restore-CleanCheckpoint $baseCommit
             throw "git add a echoue."
