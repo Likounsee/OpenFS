@@ -28,7 +28,7 @@ jobs:
       - name: Validate PowerShell automation syntax
         shell: pwsh
         run: |
-          $files = @('OpenFS/autopilot.ps1', 'OpenFS/scripts/run_c_host_tests.ps1', 'OpenFS/update_project_map.ps1')
+          $files = @('autopilot.ps1', 'scripts/run_c_host_tests.ps1', 'update_project_map.ps1')
           foreach ($file in $files) {
             $tokens = $null
             $errors = $null
@@ -40,7 +40,7 @@ jobs:
           }
       - name: Run MSVC host C suites
         shell: pwsh
-        run: .\OpenFS\scripts\run_c_host_tests.ps1
+        run: .\scripts\run_c_host_tests.ps1
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
