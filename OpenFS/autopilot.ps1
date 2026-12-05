@@ -293,12 +293,26 @@ $diagnosticBlock
     } else {
         Restore-CleanCheckpoint $baseCommit
         if (Test-Path $ValidationLog) {
-            $lastDiagnostic = (Get-Content -LiteralPath $ValidationLog -Tail 35) -join [Environment]::NewLine
+            $allLines = @(Get-Content -LiteralPath $ValidationLog)
+            $keyErrors = @($allLines | Where-Object {
+                $_ -match '(\berror\b|error\[E\d+\]|error C\d+:|FAILED\b|panicked at|\[C-TEST FAIL\]|Compilation echouee|Execution echouee)'
+            } | Select-Object -Unique | Select-Object -Last 25)
+            $tailLines = @($allLines | Select-Object -Last 20)
+            $combined = @()
+            if ($keyErrors.Count -gt 0) {
+                $combined += "Erreurs cles detectees :"
+                $combined += $keyErrors
+            }
+            if ($tailLines.Count -gt 0) {
+                $combined += "Fin du journal de validation :"
+                $combined += $tailLines
+            }
+            $lastDiagnostic = ($combined -join [Environment]::NewLine)
         } else {
             $lastDiagnostic = "OpenCode exit=$agentExitCode; changements=$($changedPaths -join ', '); hors-perimetre=$($outsideScope -join ', ')."
         }
-        if ($lastDiagnostic.Length -gt 1800) {
-            $lastDiagnostic = $lastDiagnostic.Substring($lastDiagnostic.Length - 1800)
+        if ($lastDiagnostic.Length -gt 2400) {
+            $lastDiagnostic = $lastDiagnostic.Substring($lastDiagnostic.Length - 2400)
         }
         Write-Log "Etape non validee; modifications restaurees. Nouvelle tentative avec diagnostic compact."
         Start-Sleep -Seconds 10
