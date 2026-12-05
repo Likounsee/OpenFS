@@ -1,2 +1,2 @@
-﻿Implémentation Rust terminée avec succès.
-Tests C passés sans erreur.
+﻿Tests passés avec succès.
+Code propre avec clippy.

@@ -1,15 +1,16 @@
 ﻿Parle-moi uniquement en francais.
-Regles obligatoires :
-- Lis AGENTS.md, ARCHITECTURE_SPEC.md et chaque fichier cible UNE SEULE FOIS en entier avec 'Read', puis code directement avec 'Edit'.
-- Utilise 'Write' (jamais 'Edit') pour ecrire 2 lignes simples en francais dans PROGRESS.md.
-- Ne lance JAMAIS Install-OpenFS-VMTest.ps1 et n'execute JAMAIS un fichier .c directement. Suis la commande de compilation C indiquee dans AGENTS.md.
-- Utilise ';' (jamais '&&') dans PowerShell.
+Regles strictes :
+- Ne modifie JAMAIS ROADMAP_AUTOPILOT.md.
+- N'utilise JAMAIS de boucle ('while', 'for') dans une commande shell. Lance chaque commande UNE SEULE FOIS.
+- Lis d'abord les fichiers cibles dans crates/ et windows-driver/ avec 'Read', puis modifie-les avec 'Edit'.
+- Utilise ';' (jamais '&&') dans PowerShell. Ne lance jamais Install-OpenFS-VMTest.ps1 ni un fichier .c directement.
 
 Ta mission :
 - [ ] **Étape 02 — Allocateur de blocs multi-groupes & Bitmap (`crates/openfs-block` + `OpenFSBitmap.c/.h`) :** Implémenter l'allocateur par groupes de blocs avec recherche par mots de 64 bits (`_BitScanForward64` / `trailing_zeros`), réservation contiguë préférentielle (anti-fragmentation), libération différée post-commit et vérification CRC32C par bloc de bitmap. Écrire tests unitaires Rust et host C couvrant fragmentation extrême, saturation disque (`STATUS_DISK_FULL`) et parité binaire.
 
-Etapes :
-1. Code la partie Rust et verifie avec 'cargo test --workspace --all-features' et 'cargo clippy --workspace --all-targets --all-features -- -D warnings'.
-2. Code la partie C dans windows-driver/ et lance les tests host C comme indique dans AGENTS.md.
-3. Ecris 2 lignes simples en francais dans PROGRESS.md avec 'Write'.
-4. Si tout passe, coche '- [x]' dans ROADMAP_AUTOPILOT.md et fais-moi un petit resume en francais (2-3 phrases).
+Ordre d'execution obligatoire :
+1. Lis avec 'Read' les fichiers Rust et C concernes par cette etape.
+2. Modifie le code Rust dans crates/ avec 'Edit' et ajoute les tests unitaires.
+3. Lance UNE FOIS : 'cargo test --workspace --all-features; cargo clippy --workspace --all-targets --all-features -- -D warnings' et corrige les eventuelles erreurs.
+4. Modifie le code C correspondant dans windows-driver/ (et le fichier *Tests.c associe) avec 'Edit'.
+5. Ecris 2 lignes simples en francais dans PROGRESS.md avec 'Write', puis fais un court resume en francais (2-3 phrases).

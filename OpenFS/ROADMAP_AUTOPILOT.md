@@ -41,3 +41,5 @@
 ## Phase 7 : Durcissement, Fuzzing, Benchmarks et Validation Industrielle
 - [ ] **Étape 27 — Suite de Fuzzing & Chaos Engineering (Crash-Recovery + Concurrence) :** Écrire dans `crates/openfs-core/tests/` et `windows-driver/tests/` un harnais de test massif : 1 000 simulations de crash disque aléatoire en pleine écriture multi-thread suivies de `fsck.openfs`, fuzzing de structures corrompues (headers tronqués, tailles négatives/overflows, boucles B+Tree) garantissant zéro panique Rust et zéro BSOD / fuite mémoire côté C.
 - [ ] **Étape 28 — Audit final, Benchmarks & Zéro Warning :** Exécuter un benchmark de débit séquentiel/aléatoire et IOPS métadonnées via `openfs-tool bench`, vérifier la parité complète entre Linux/macOS/Windows sur une même image `.img` partagée, et valider à 100 % : `cargo fmt --all -- --check`, `cargo test --workspace --all-features`, `cargo clippy --workspace --all-targets --all-features -- -D warnings` et tous les tests host C.
+
+
