@@ -277,7 +277,8 @@ $diagnosticBlock
             throw "git add a echoue."
         }
 
-        $stepLabel = if ($taskDisplay -match 'Étape (\d+)') { "etape $($matches[1])" } else { "etape" }
+        $stepNumber = [regex]::Match($taskDisplay, '\d{2}').Value
+        $stepLabel = if ($stepNumber) { "etape $stepNumber" } else { "etape" }
         $gitCommit = Invoke-GitCapture @("commit", "-m", "autopilot : $stepLabel validee")
         if ($gitCommit.ExitCode -ne 0) {
             Restore-CleanCheckpoint $baseCommit
