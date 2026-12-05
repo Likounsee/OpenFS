@@ -19,6 +19,7 @@
 - `crates/openfs-block/src/lib.rs`
 - `crates/openfs-core/Cargo.toml`
 - `crates/openfs-core/src/lib.rs`
+- `crates/openfs-core/src/write_range.rs`
 - `crates/openfs-core/src/write_range_tests.rs`
 - `crates/openfs-format/Cargo.toml`
 - `crates/openfs-format/src/allocator_extents.rs`
@@ -49,6 +50,8 @@
 - `rust-toolchain.toml`
 - `scripts/inspect-usb-disks.ps1`
 - `scripts/mount-openfs-usb.ps1`
+- `scripts/msvc_host_shim.h`
+- `scripts/run_c_host_tests.ps1`
 - `update_project_map.ps1`
 - `windows-driver/Install-OpenFS-VMTest.ps1`
 - `windows-driver/OpenFS.inf`
@@ -57,15 +60,11 @@
 - `windows-driver/OpenFSBitmapTests.c`
 - `windows-driver/OpenFSDeviceIo.c`
 - `windows-driver/OpenFSDeviceIo.h`
-- `windows-driver/OpenFSDeviceIoTests.c`
 - `windows-driver/OpenFSDriver.c`
 - `windows-driver/OpenFSDriver.vcxproj`
-- `windows-driver/OpenFSExtent.c`
-- `windows-driver/OpenFSExtent.h`
 - `windows-driver/OpenFSExtentMap.c`
 - `windows-driver/OpenFSExtentMap.h`
 - `windows-driver/OpenFSExtentMapTests.c`
-- `windows-driver/OpenFSExtentTest.c`
 - `windows-driver/OpenFSInventory.c`
 - `windows-driver/OpenFSInventory.h`
 - `windows-driver/OpenFSInventoryTests.c`

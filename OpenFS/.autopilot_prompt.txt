@@ -8,7 +8,7 @@ Regles strictes :
 - Utilise ';' (jamais '&&') dans PowerShell. Ne lance jamais Install-OpenFS-VMTest.ps1 ni un fichier .c directement.
 
 Ta mission :
-- [ ] **Étape 04 — Planification de plage d'écriture (`OpenFsPlanWriteRange`) :** Implémenter dans `OpenFSDeviceIo.c` et `crates/openfs-core` le calcul complet avant écriture : détection des recouvrements d'extents existants, séparation Copy-on-Write vs écrasement aligné, pré-allocation des nouveaux blocs dans le bitmap, calcul de la nouvelle taille EOF / VDL, et génération du plan de transaction sans muter l'état tant que le journal n'est pas commité.
+- [ ] **Étape 01 — Publication de transaction journal (`OpenFsPublishJournalTransaction`) :** Implémenté en C (`OpenFSDeviceIo.c`, `OpenFSJournal.c`) et Rust (`crates/openfs-format`), validé par tests host C et Rust. [NE PAS TOUCHER AU CODE RUST DEJA VALIDE : auditer et completer UNIQUEMENT windows-driver/*.c/.h et ses tests host C]
 
 Ordre d'execution obligatoire :
 1. Lis les fichiers concernes dans crates/ et windows-driver/ avec 'Read'.
