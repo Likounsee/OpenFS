@@ -1,15 +1,19 @@
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
-# Qwen 3 14B local, fenetre 32K configuree dans opencode.json.
+# Qwen 3 14B local : contexte 32K, generation maximale configuree a 8K.
 $Model = "ollama/qwen3-32k"
 $TimeoutSeconds = 1200
 $MaxAttemptsPerStep = 3
+$RemoteBranch = "origin/OpenFS"
 $StateDirectory = Join-Path $env:LOCALAPPDATA "OpenFS\Autopilot"
 New-Item -ItemType Directory -Path $StateDirectory -Force | Out-Null
 $LogFile = Join-Path $StateDirectory "autopilot.log"
 $PromptFile = Join-Path $StateDirectory "task.txt"
 $ValidationLog = Join-Path $StateDirectory "validation.log"
+
+# Empeche Git de demander interactivement un mot de passe/token en absence de reseau.
+$env:GIT_TERMINAL_PROMPT = "0"
 
 function Write-Log([string]$Message) {
     $line = "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Message"
@@ -31,6 +35,69 @@ function Restore-CleanCheckpoint([string]$Commit) {
     if ($LASTEXITCODE -ne 0) { throw "Echec du nettoyage des fichiers non suivis." }
 }
 
+function Sync-RemoteIfAvailable {
+    # Toute la production et les validations restent locales. Le reseau ne sert
+    # qu'a recuperer/publier les commits deja sauvegardes localement.
+    $fetchOutput = & git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=15 fetch origin OpenFS 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Write-Log "Reseau distant indisponible ou fetch refuse; poursuite hors ligne. Les commits restent locaux."
+        return $false
+    }
+
+    & git show-ref --verify --quiet "refs/remotes/$RemoteBranch"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Log "Reference distante $RemoteBranch introuvable; poursuite locale sans synchronisation."
+        return $false
+    }
+
+    $counts = (& git rev-list --left-right --count "HEAD...$RemoteBranch" 2>$null)
+    if ($LASTEXITCODE -ne 0 -or -not $counts) {
+        Write-Log "Impossible de comparer la branche distante; poursuite locale."
+        return $false
+    }
+
+    $parts = @(([string]$counts).Trim() -split '\s+')
+    if ($parts.Count -ne 2) {
+        Write-Log "Reponse Git inattendue lors de la comparaison distante; poursuite locale."
+        return $false
+    }
+
+    $ahead = [int]$parts[0]
+    $behind = [int]$parts[1]
+
+    if ($behind -gt 0) {
+        Write-Log "$behind commit(s) distant(s) a recuperer; tentative de rebase sans merge."
+        & git rebase $RemoteBranch
+        if ($LASTEXITCODE -ne 0) {
+            & git rebase --abort 2>&1 | Out-Null
+            Write-Log "Rebase impossible (conflit ou erreur). Aucun commit local supprime; developpement local continue."
+            return $false
+        }
+    }
+
+    $counts = (& git rev-list --left-right --count "HEAD...$RemoteBranch" 2>$null)
+    if ($LASTEXITCODE -ne 0 -or -not $counts) {
+        Write-Log "Comparaison apres rebase impossible; commits conserves localement."
+        return $false
+    }
+    $parts = @(([string]$counts).Trim() -split '\s+')
+    $ahead = [int]$parts[0]
+
+    if ($ahead -gt 0) {
+        Write-Log "$ahead commit(s) local(aux) a publier."
+        & git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=15 push origin "HEAD:refs/heads/OpenFS"
+        if ($LASTEXITCODE -ne 0) {
+            Write-Log "Push impossible; commits conserves localement. Nouvelle tentative au prochain cycle."
+            return $false
+        }
+        Write-Log "Synchronisation distante reussie."
+    } else {
+        Write-Log "Branche locale synchronisee avec origin/OpenFS."
+    }
+
+    return $true
+}
+
 $lastTask = ""
 $attempts = 0
 $lastDiagnostic = ""
@@ -47,6 +114,9 @@ while ($true) {
         $dirty | ForEach-Object { Write-Host "  $_" }
         exit 2
     }
+
+    # Le fetch/pull n'est jamais un pre-requis. En cas de coupure, on continue.
+    [void](Sync-RemoteIfAvailable)
 
     $baseCommit = (Get-GitOutput @("rev-parse", "HEAD") | Select-Object -First 1).Trim()
     $roadmapPath = Join-Path $PSScriptRoot "ROADMAP_AUTOPILOT.md"
@@ -76,7 +146,6 @@ while ($true) {
         $diagnosticBlock = [Environment]::NewLine + "Diagnostic precedent (corrige-le, ne le repete pas) :" + [Environment]::NewLine + $lastDiagnostic
     }
 
-    # Prompt court : Qwen 3 14B utilise une fenetre de 32K, sans historique inutile.
     $prompt = @"
 Francais. Une seule etape, sans question ni sous-agent. Lis PROJECT_MAP.md et les fichiers sources utiles avant toute edition.
 TACHE : $nextTask
@@ -166,7 +235,8 @@ $diagnosticBlock
             throw "Commit de l'etape validee impossible."
         }
 
-        Write-Log "ETAPE VALIDEE ET COMMITTEE : $stepLabel."
+        Write-Log "ETAPE VALIDEE ET COMMITTEE LOCALEMENT : $stepLabel."
+        [void](Sync-RemoteIfAvailable)
         $lastTask = ""
         $attempts = 0
         $lastDiagnostic = ""
