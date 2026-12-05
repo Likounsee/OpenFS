@@ -269,7 +269,7 @@ $diagnosticBlock
         & (Join-Path $PSScriptRoot "update_project_map.ps1")
 
         $progressPath = Join-Path $PSScriptRoot "PROGRESS.md"
-        $progressLine = "Etape validee le $(Get-Date -Format 'yyyy-MM-dd HH:mm') : $($nextTask -replace '^- \[ \] ', '')."
+        $progressLine = "Etape validee le $(Get-Date -Format 'yyyy-MM-dd HH:mm') : $taskDisplay."
         Add-Content -LiteralPath $progressPath -Value ([Environment]::NewLine + $progressLine + [Environment]::NewLine + "Validation : fmt, tests Rust, Clippy et host C.")
         $gitAdd = Invoke-GitCapture @("add", "--", "crates/", "windows-driver/", "scripts/run_c_host_tests.ps1", "ROADMAP_AUTOPILOT.md", "PROJECT_MAP.md", "PROGRESS.md")
         if ($gitAdd.ExitCode -ne 0) {
@@ -277,8 +277,8 @@ $diagnosticBlock
             throw "git add a echoue."
         }
 
-        $stepLabel = if ($nextTask -match 'Etape \d+') { $matches[0] } else { "step" }
-        $gitCommit = Invoke-GitCapture @("commit", "-m", "autopilot: $stepLabel validated")
+        $stepLabel = if ($taskDisplay -match '[ÉE]tape \d+') { $matches[0] } else { "etape" }
+        $gitCommit = Invoke-GitCapture @("commit", "-m", "autopilot : $stepLabel validee")
         if ($gitCommit.ExitCode -ne 0) {
             Restore-CleanCheckpoint $baseCommit
             throw "Commit de l'etape validee impossible."
