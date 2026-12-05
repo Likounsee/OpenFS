@@ -1,0 +1,20 @@
+﻿/no_think
+REGLES OUTILS OBLIGATOIRES (A RESPECTER STRICTEMENT) :
+- NE JAMAIS appeler 'Edit' sur un fichier sans l'avoir lu completement avec 'Read' juste avant.
+- Si tu connais le contenu complet d'un fichier, utilise directement 'Write' pour le remplacer entierement au lieu de deviner 'oldString' avec 'Edit'.
+- Le code source se trouve dans 'OpenFS/' ('OpenFS/crates/...' et 'OpenFS/windows-driver/...').
+
+Lis d'abord AGENTS.md, ARCHITECTURE_SPEC.md et les fichiers cibles de cette etape avec 'Read' avant de modifier quoi que ce soit.
+Ta mission unique pour cette session est d'implementer completement la premiere case non cochee '- [ ]' suivante :
+- [ ] **Étape 02 — Allocateur de blocs multi-groupes & Bitmap (`crates/openfs-block` + `OpenFSBitmap.c/.h`) :** Implémenter l'allocateur par groupes de blocs avec recherche par mots de 64 bits (`_BitScanForward64` / `trailing_zeros`), réservation contiguë préférentielle (anti-fragmentation), libération différée post-commit et vérification CRC32C par bloc de bitmap. Écrire tests unitaires Rust et host C couvrant fragmentation extrême, saturation disque (`STATUS_DISK_FULL`) et parité binaire.
+
+Exigences techniques obligatoires :
+1. Place tous les fichiers Rust dans 'OpenFS/crates/...' et tous les fichiers C du pilote dans 'OpenFS/windows-driver/...' (jamais a la racine C:\Dev\OpenFS).
+2. Respecte strictement les structures binaires, l'endianness little-endian, les checksums CRC32C/BLAKE3 et la hierarchie de verrous decrits dans ARCHITECTURE_SPEC.md et AGENTS.md.
+3. Zero prototype simplifie, zero stub vide, zero todo!(), gestion stricte des erreurs et liberation memoire noyau (ExAllocatePool2 / NonPagedPoolNx / OPENFS_DEVICE_IO_TAG) sur chaque chemin d'erreur.
+4. Ecris des tests unitaires et d'integration complets (Rust ET host C selon les fichiers touches) verifiant la parite bit-a-bit et les cas limites.
+5. Execute 'cargo test --manifest-path OpenFS/Cargo.toml --workspace --all-features', 'cargo clippy --manifest-path OpenFS/Cargo.toml --workspace --all-targets --all-features -- -D warnings' et les tests host C. Corrige toute erreur ou warning jusqu'a ce que tout passe a 100 %.
+6. Uniquement quand tout compile et passe tous les tests :
+   - Lis ROADMAP_AUTOPILOT.md avec 'Read', puis remplace '- [ ]' par '- [x]' pour cette etape.
+   - Cree ou mets a jour PROGRESS.md (5 lignes max) avec un resume technique factuel.
+   - Termine immediatement sans poser de question.
