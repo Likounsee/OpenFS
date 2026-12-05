@@ -1,16 +1,18 @@
-﻿Parle-moi uniquement en francais.
+﻿Parle-moi uniquement en francais. Tu es en execution autonome sans utilisateur : NE POSE AUCUNE QUESTION, N'UTILISE JAMAIS l'outil 'Task' ni de sous-agent, ecris le code toi-meme directement.
+
 Regles strictes :
+- Interdiction d'utiliser 'Task' ou un sous-agent.
 - Ne modifie JAMAIS ROADMAP_AUTOPILOT.md.
-- N'utilise JAMAIS de boucle ('while', 'for') dans une commande shell. Lance chaque commande UNE SEULE FOIS.
-- Lis d'abord les fichiers cibles dans crates/ et windows-driver/ avec 'Read', puis modifie-les avec 'Edit'.
+- Si un fichier cite n'existe pas ('File not found'), cree-le directement avec 'Write' (et ajoute 'pub mod ...;' dans lib.rs) ou utilise le fichier existant correspondant dans windows-driver/ (ex: OpenFSExtentMap.c/.h).
+- N'utilise JAMAIS de boucle ('while', 'for') dans une commande shell.
 - Utilise ';' (jamais '&&') dans PowerShell. Ne lance jamais Install-OpenFS-VMTest.ps1 ni un fichier .c directement.
 
 Ta mission :
-- [ ] **Étape 02 — Allocateur de blocs multi-groupes & Bitmap (`crates/openfs-block` + `OpenFSBitmap.c/.h`) :** Implémenter l'allocateur par groupes de blocs avec recherche par mots de 64 bits (`_BitScanForward64` / `trailing_zeros`), réservation contiguë préférentielle (anti-fragmentation), libération différée post-commit et vérification CRC32C par bloc de bitmap. Écrire tests unitaires Rust et host C couvrant fragmentation extrême, saturation disque (`STATUS_DISK_FULL`) et parité binaire.
+- [ ] **Étape 03 — B+Tree d'Extents & Inline Data (`crates/openfs-core/src/extent.rs` + `OpenFSExtent.c/.h`) :** Implémenter l'arbre B+Tree complet pour les extents (insertion, scission de nœuds `split`, fusion `merge`, recherche d'intervalle `[LogicalBlock, LogicalBlock + Count)`, conversion automatique Inline Data <= 128B <-> Extent 4KB, gestion des trous épars `PhysicalLba == 0`). Vérifier la parité bit-à-bit Rust/C sur 10 000 extents aléatoires.
 
 Ordre d'execution obligatoire :
-1. Lis avec 'Read' les fichiers Rust et C concernes par cette etape.
-2. Modifie le code Rust dans crates/ avec 'Edit' et ajoute les tests unitaires.
-3. Lance UNE FOIS : 'cargo test --workspace --all-features; cargo clippy --workspace --all-targets --all-features -- -D warnings' et corrige les eventuelles erreurs.
-4. Modifie le code C correspondant dans windows-driver/ (et le fichier *Tests.c associe) avec 'Edit'.
+1. Lis les fichiers concernes dans crates/ et windows-driver/ avec 'Read'.
+2. Ecris directement le code Rust complet dans crates/ avec 'Write' ou 'Edit' (sans 'todo!()') et ses tests unitaires.
+3. Lance UNE FOIS : 'cargo test --workspace --all-features; cargo clippy --workspace --all-targets --all-features -- -D warnings' et corrige toutes les erreurs.
+4. Ecris directement le code C correspondant dans windows-driver/ (et le fichier de tests C associe).
 5. Ecris 2 lignes simples en francais dans PROGRESS.md avec 'Write', puis fais un court resume en francais (2-3 phrases).
