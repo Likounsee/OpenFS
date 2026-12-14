@@ -38,9 +38,6 @@ jobs:
               throw "PowerShell syntax error in $file"
             }
           }
-      - name: Run MSVC host C suites
-        shell: pwsh
-        run: .\scripts\run_c_host_tests.ps1
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -63,6 +60,9 @@ jobs:
         working-directory: OpenFS
     steps:
       - uses: actions/checkout@v4
+      - name: Run MSVC host C suites
+        shell: pwsh
+        run: .\scripts\run_c_host_tests.ps1
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
